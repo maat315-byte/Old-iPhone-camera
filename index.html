@@ -1797,6 +1797,7 @@
   if (LEGACY_IDS[state.preset]) state.preset = LEGACY_IDS[state.preset];
   if (!PRESETS[state.preset]) state.preset = DEFAULT_PRESET;
   if (!['orig', '4:3', '1:1'].includes(state.ratio)) state.ratio = 'orig';
+  if (lsGet('oldcam_model_stamp', null) === null) lsSet('oldcam_model_stamp', '0');
   FILM_KEYS.forEach(k => { if (!Number.isFinite(state[k])) state[k] = PRESETS[state.preset][k]; });
 
   // DOM refs
