@@ -387,45 +387,42 @@
     opacity: 0.3;
   }
   .lx-vignette { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(10,8,6,0.3) 100%); }
+  /* Model imprint — top-left corner, tucked inside the corner bracket (6% inset stays
+     clear of the 10–32px bracket arms). Small, subtle film-imprint size; JS sets
+     --stamp-fs from the stage short side (0.026×) so live and saved ratios match 1:1. */
   .lx-stamp {
     position: absolute;
-    inset: auto 5.5% 12% auto;
-    max-width: 46%;
+    inset: 6% auto auto 6%;
+    max-width: 88%;
     font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
-    font-size: clamp(11px, 4.4vw, 22px);
+    font-size: var(--stamp-fs, clamp(9px, 2.7vw, 12px));
     font-weight: 600;
-    letter-spacing: 0.08em;
-    line-height: 1;
-    color: #ffb15e;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72), 0 0 8px rgba(0, 0, 0, 0.42);
-    opacity: 0.86;
-    white-space: nowrap;
-    text-align: right;
-    pointer-events: none;
-  }
-  /* Quartz date-back style date/time stamp — bottom-left, so it never collides with
-     the model stamp on the bottom-right. */
-  .lx-time-stamp {
-    position: absolute;
-    inset: auto auto 12% 5.5%;
-    max-width: 46%;
-    font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
-    font-size: clamp(11px, 4.2vw, 21px);
-    font-weight: 700;
     letter-spacing: 0.06em;
     line-height: 1;
-    color: #ff9a46;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72), 0 0 10px rgba(255, 120, 40, 0.35);
-    opacity: 0.92;
+    color: #ffb15e;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72), 0 0 6px rgba(0, 0, 0, 0.42);
+    opacity: 0.85;
     white-space: nowrap;
     text-align: left;
     pointer-events: none;
   }
-  /* Both stamps on: shrink slightly so the two never touch on narrow viewfinders */
-  .camera-stage.stamps-both .lx-stamp,
-  .camera-stage.stamps-both .lx-time-stamp {
-    font-size: clamp(9px, 3.2vw, 16px);
-    letter-spacing: 0.05em;
+  /* Quartz date-back date·time imprint — bottom-right corner (classic film date-back spot),
+     diagonally opposite the model stamp so both can be ON on any frame ratio without overlap. */
+  .lx-time-stamp {
+    position: absolute;
+    inset: auto 6% 6% auto;
+    max-width: 88%;
+    font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
+    font-size: var(--stamp-fs, clamp(9px, 2.7vw, 12px));
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    color: #ff9a46;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72), 0 0 6px rgba(255, 120, 40, 0.32);
+    opacity: 0.85;
+    white-space: nowrap;
+    text-align: right;
+    pointer-events: none;
   }
 
   .lx-guide .corner {
@@ -1407,10 +1404,10 @@
 
     <!-- 스탬프 · 비율 퀵 바 (뷰파인더 바로 아래, 항상 보임) -->
     <div class="quick-bar" id="quickBar">
-      <button type="button" class="toggle-chip" id="modelStampChip" aria-pressed="false" title="기종 스탬프 — 우측 하단에 기종 이름">
+      <button type="button" class="toggle-chip" id="modelStampChip" aria-pressed="false" title="기종 스탬프 — 좌측 상단에 기종 이름">
         <span class="chip-led" aria-hidden="true"></span>기종
       </button>
-      <button type="button" class="toggle-chip" id="timeStampChip" aria-pressed="false" title="날짜·시간 스탬프 — 좌측 하단에 빈티지 쿼츠 날짜">
+      <button type="button" class="toggle-chip" id="timeStampChip" aria-pressed="false" title="날짜·시간 스탬프 — 우측 하단에 빈티지 쿼츠 날짜">
         <span class="chip-led" aria-hidden="true"></span>날짜·시간
       </button>
       <div class="ratio-mini" id="ratioRow" role="group" aria-label="프레임 비율">
@@ -2183,73 +2180,76 @@
     }
 
     // Stamps (never drawn in the original-view overlay; always in an export).
-    // Model name sits bottom-right, date·time bottom-left, so both can be ON without colliding.
-    const bothStamps = state.modelStamp && state.timeStamp;
-    if (state.modelStamp) drawModelStamp(c, outW, outH, bothStamps ? 0.44 : 0.62);
-    if (state.timeStamp) drawTimeStamp(c, outW, outH, bothStamps ? 0.44 : 0.62);
+    // Model name sits top-left, date·time bottom-right — diagonal corners, so both can be
+    // ON on any frame ratio without ever colliding. Inset & size mirror the live overlay 1:1.
+    if (state.modelStamp) drawModelStamp(c, outW, outH);
+    if (state.timeStamp) drawTimeStamp(c, outW, outH);
 
     return { outW, outH };
   }
 
-  // Vintage film / quartz-date-back style model imprint, bottom-right.
+  // Shared stamp scale: 0.026 × the canvas short side (≈45% of the old 0.058–0.062 size).
+  // The live overlay uses the same 0.026 × stage short side (see syncStageSize).
+  const STAMP_SCALE = 0.026;
+  const STAMP_INSET = 0.06;
+
+  // Vintage film / quartz-date-back style model imprint, top-left.
   // Only the model name — never a date. Skipped in the original (원본 보기) view.
-  function drawModelStamp(c, outW, outH, maxWFactor) {
+  function drawModelStamp(c, outW, outH) {
     const p = PRESETS[state.preset];
     const text = p.stamp || p.label;
     const base = Math.min(outW, outH);
-    const pad = Math.max(10, Math.round(base * 0.05));
-    let fs = Math.max(10, Math.round(Math.min(outH * 0.052, outW * 0.058)));
+    let fs = Math.max(10, Math.round(base * STAMP_SCALE));
     const family = 'ui-monospace, "SF Mono", Menlo, "Courier New", monospace';
     c.save();
-    c.textAlign = 'right';
-    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
     c.font = `600 ${fs}px ${family}`;
-    try { c.letterSpacing = `${(fs * 0.08).toFixed(1)}px`; } catch {}
-    const maxW = outW * (maxWFactor || 0.62);
+    try { c.letterSpacing = `${(fs * 0.06).toFixed(1)}px`; } catch {}
+    const maxW = outW * 0.88;
     const tw = c.measureText(text).width;
     if (tw > maxW) {
       fs = Math.max(9, Math.floor(fs * maxW / tw));
       c.font = `600 ${fs}px ${family}`;
-      try { c.letterSpacing = `${(fs * 0.08).toFixed(1)}px`; } catch {}
+      try { c.letterSpacing = `${(fs * 0.06).toFixed(1)}px`; } catch {}
     }
-    c.fillStyle = 'rgba(255, 176, 94, 0.88)';
+    c.fillStyle = 'rgba(255, 177, 94, 0.85)';
     c.shadowColor = 'rgba(0, 0, 0, 0.62)';
     c.shadowBlur = Math.max(2, fs * 0.22);
     c.shadowOffsetY = Math.max(1, fs * 0.06);
-    c.fillText(text, outW - pad, outH - pad);
+    c.fillText(text, outW * STAMP_INSET, outH * STAMP_INSET);
     c.restore();
   }
 
-  // Quartz date-back imprint, bottom-left (mirror of the model stamp): '26 12 27 12:08
+  // Quartz date-back imprint, bottom-right (classic film date-back spot): '26 12 27 12:08
   function formatTimeStamp(d) {
     const pad2 = (n) => String(n).padStart(2, '0');
     const dt = d || new Date();
     return `'${String(dt.getFullYear()).slice(-2)} ${pad2(dt.getMonth() + 1)} ${pad2(dt.getDate())} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
   }
 
-  function drawTimeStamp(c, outW, outH, maxWFactor) {
+  function drawTimeStamp(c, outW, outH) {
     const text = formatTimeStamp(new Date());
     const base = Math.min(outW, outH);
-    const pad = Math.max(10, Math.round(base * 0.05));
-    let fs = Math.max(10, Math.round(Math.min(outH * 0.048, outW * 0.054)));
+    let fs = Math.max(10, Math.round(base * STAMP_SCALE));
     const family = 'ui-monospace, "SF Mono", Menlo, "Courier New", monospace';
     c.save();
-    c.textAlign = 'left';
-    c.textBaseline = 'alphabetic';
+    c.textAlign = 'right';
+    c.textBaseline = 'bottom';
     c.font = `700 ${fs}px ${family}`;
     try { c.letterSpacing = `${(fs * 0.06).toFixed(1)}px`; } catch {}
-    const maxW = outW * (maxWFactor || 0.62);
+    const maxW = outW * 0.88;
     const tw = c.measureText(text).width;
     if (tw > maxW) {
       fs = Math.max(9, Math.floor(fs * maxW / tw));
       c.font = `700 ${fs}px ${family}`;
       try { c.letterSpacing = `${(fs * 0.06).toFixed(1)}px`; } catch {}
     }
-    c.fillStyle = 'rgba(255, 154, 70, 0.92)';
+    c.fillStyle = 'rgba(255, 154, 70, 0.85)';
     c.shadowColor = 'rgba(0, 0, 0, 0.66)';
     c.shadowBlur = Math.max(2, fs * 0.24);
     c.shadowOffsetY = Math.max(1, fs * 0.06);
-    c.fillText(text, pad, outH - pad);
+    c.fillText(text, outW * (1 - STAMP_INSET), outH * (1 - STAMP_INSET));
     c.restore();
   }
 
@@ -2356,7 +2356,7 @@
     const va = (state.vignette / 100) * 0.72;
     lxVignette.style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(10,8,6,${va.toFixed(3)}) 100%)`;
 
-    // Stamps on the live viewfinder: 기종 at bottom-right, 날짜·시간 at bottom-left.
+    // Stamps on the live viewfinder: 기종 at top-left, 날짜·시간 at bottom-right (diagonal).
     // Both hide while the camera is offline and while 원본 보기 is held.
     const liveOn = !camFailed && !state.showOrig;
     const stampOn = state.modelStamp && liveOn;
@@ -2365,7 +2365,6 @@
     if (stampOn) lxStamp.textContent = p.stamp;
     lxTimeStamp.hidden = !timeOn;
     if (timeOn) lxTimeStamp.textContent = formatTimeStamp(new Date());
-    camStage.classList.toggle('stamps-both', stampOn && timeOn);
 
   }
 
@@ -2456,6 +2455,10 @@
   function syncStageSize(reason) {
     const r = camStage.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
+    // Live stamp size = 0.026 × stage short side — exactly the canvas/export ratio, so the
+    // on-screen overlay and the saved file match 1:1 (min 7px so it stays legible).
+    const stampFs = Math.max(7, Math.min(r.width, r.height) * STAMP_SCALE);
+    camStage.style.setProperty('--stamp-fs', `${stampFs.toFixed(2)}px`);
     const changed = Math.abs(r.width - stageSize.w) > 0.05 || Math.abs(r.height - stageSize.h) > 0.05;
     stageSize = { w: r.width, h: r.height };
     if (changed && camReady) kickVideoLayer(reason || 'stage-resize');
@@ -3218,7 +3221,7 @@
     modelStampChip.setAttribute('aria-pressed', String(state.modelStamp));
     applyLive();
     if (activeTab === 'edit') scheduleRender();
-    showToast(state.modelStamp ? `기종 스탬프 ON · ${PRESETS[state.preset].stamp} (우측 하단)` : '기종 스탬프 OFF');
+    showToast(state.modelStamp ? `기종 스탬프 ON · ${PRESETS[state.preset].stamp} (좌측 상단)` : '기종 스탬프 OFF');
   });
   timeStampChip.addEventListener('click', () => {
     state.timeStamp = !state.timeStamp;
@@ -3226,7 +3229,7 @@
     timeStampChip.setAttribute('aria-pressed', String(state.timeStamp));
     applyLive();
     if (activeTab === 'edit') scheduleRender();
-    showToast(state.timeStamp ? `날짜·시간 스탬프 ON · ${formatTimeStamp(new Date())} (좌측 하단)` : '날짜·시간 스탬프 OFF');
+    showToast(state.timeStamp ? `날짜·시간 스탬프 ON · ${formatTimeStamp(new Date())} (우측 하단)` : '날짜·시간 스탬프 OFF');
   });
 
   // Keep the live date·time stamp ticking (updates the text only when the minute changes)

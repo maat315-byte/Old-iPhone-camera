@@ -1,5 +1,5 @@
 /* 올드폰 카메라 Live — simple offline app-shell cache */
-const CACHE = 'oldcam-live-v5';
+const CACHE = 'oldcam-live-v6';
 const SHELL = [
   './',
   './index.html',
