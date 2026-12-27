@@ -1,5 +1,5 @@
 /* 올드폰 카메라 Live — simple offline app-shell cache */
-const CACHE = 'oldcam-live-v1';
+const CACHE = 'oldcam-live-v2';
 const SHELL = [
   './',
   './index.html',
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (isDoc) {
     // Network-first for the page so app updates land right away; fall back to cache offline.
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
