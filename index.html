@@ -320,6 +320,40 @@
   .rec-dot.blink { animation: blink 1.6s ease-in-out infinite; }
   @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
+  /* Recording timer badge in the viewer top bar: ● REC 00:00 */
+  .vmeta-right {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .rec-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(224, 83, 60, 0.2);
+    border: 1px solid rgba(224, 83, 60, 0.7);
+    color: #ff7a63;
+    font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .rec-timer-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--red);
+    animation: blink 1s ease-in-out infinite;
+  }
+
   /* Live camera stage — the single source of truth for the viewfinder box.
      The video, grid, corner brackets and both stamps are all pinned to this box. */
   .stage-wrap {
@@ -770,6 +804,7 @@
     min-width: 0;
   }
   .toggle-chip {
+    position: relative;
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
@@ -787,6 +822,19 @@
     transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
   }
   .toggle-chip:active { transform: scale(0.96); }
+  .adj-toggle .glyph { width: 14px; height: 14px; }
+  /* Small orange dot on the 조정 toggle when any Adjust/WB/Film value differs from the preset default */
+  .adj-toggle .chip-dot {
+    position: absolute;
+    top: 6px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 6px rgba(255, 140, 66, 0.9);
+    pointer-events: none;
+  }
   .toggle-chip .chip-led {
     width: 7px;
     height: 7px;
@@ -832,6 +880,12 @@
     background: var(--amber-dim);
     color: var(--amber);
     box-shadow: inset 0 0 0 1px rgba(255, 140, 66, 0.55);
+  }
+  @media (max-width: 359px) {
+    .quick-bar { gap: 4px; }
+    .toggle-chip { padding: 0 8px; gap: 4px; font-size: 11.5px; }
+    .ratio-mini .seg-btn { font-size: 11px; padding: 0 2px; }
+    .adj-toggle .chip-dot { top: 5px; right: 4px; }
   }
 
   /* Compact detail-adjust panel: tabs -> horizontal item chips -> ONE slider */
@@ -1069,6 +1123,45 @@
     gap: 10px;
   }
 
+  /* Photo | Video capture-mode capsule, centered above the shutter row */
+  .capture-mode {
+    display: flex;
+    width: max-content;
+    margin: 0 auto 8px;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .cap-mode {
+    min-height: 30px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .cap-mode .glyph { width: 14px; height: 14px; }
+  .cap-mode[data-mode="photo"].active {
+    background: var(--amber-dim);
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1px rgba(255, 140, 66, 0.55);
+  }
+  .cap-mode[data-mode="video"].active {
+    background: rgba(224, 83, 60, 0.18);
+    color: #ff7a63;
+    box-shadow: inset 0 0 0 1px rgba(224, 83, 60, 0.7);
+  }
+
   .thumb-btn {
     justify-self: start;
     width: 52px;
@@ -1131,13 +1224,24 @@
     height: 58px;
     border-radius: 50%;
     background: var(--ink);
-    transition: transform 0.1s ease, background 0.2s ease;
+    transition: transform 0.1s ease, background 0.2s ease, width 0.16s ease, height 0.16s ease, border-radius 0.16s ease;
   }
   .shutter-btn:active .shutter-core { transform: scale(0.86); }
   .shoot-bar-inner:not(.ready) .shutter-btn { opacity: 0.35; }
   .shoot-bar-inner.ready .shutter-core { background: var(--amber); }
   .shoot-bar-inner.ready .shutter-ring { border-color: rgba(255, 140, 66, 0.9); }
   .shoot-bar-inner.busy .shutter-btn { opacity: 0.5; }
+  /* Video mode: red REC core → while recording the core becomes a rounded square (stop) */
+  .shoot-bar-inner.video-mode.ready .shutter-core { background: var(--red); }
+  .shoot-bar-inner.video-mode.ready .shutter-ring { border-color: rgba(224, 83, 60, 0.92); }
+  .shoot-bar-inner.video-mode.recording .shutter-core {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--red);
+  }
+  .shoot-bar-inner.video-mode.recording .shutter-btn:active .shutter-core { transform: scale(0.9); }
+  .shoot-bar-inner.video-mode.recording .shutter-ring { border-color: rgba(224, 83, 60, 0.95); }
 
   .save-btn {
     width: 100%;
@@ -1250,6 +1354,15 @@
     width: auto;
     height: auto;
   }
+  .modal-img-wrap video {
+    display: block;
+    max-width: 100%;
+    max-height: 52svh;
+    width: auto;
+    height: auto;
+    background: #000;
+    border-radius: 8px;
+  }
   .modal-actions {
     display: flex;
     flex-direction: column;
@@ -1260,6 +1373,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+  .modal-actions-row.single { grid-template-columns: 1fr; }
 
   .toast {
     position: fixed;
@@ -1339,7 +1453,10 @@
             <button type="button" class="era-step" id="eraNextShoot" aria-label="다음 기종" title="다음 기종">›</button>
           </span>
         </span>
-        <span id="liveStatus">STANDBY</span>
+        <span class="vmeta-right">
+          <span class="rec-timer" id="recTimer" hidden><i class="rec-timer-dot" aria-hidden="true"></i>REC <span id="recTimerText">00:00</span></span>
+          <span id="liveStatus">STANDBY</span>
+        </span>
       </div>
       <div class="stage-wrap">
         <div class="camera-stage" id="camStage">
@@ -1415,10 +1532,14 @@
         <button type="button" class="seg-btn" data-ratio="4:3" title="4:3 구아이폰">4:3</button>
         <button type="button" class="seg-btn" data-ratio="1:1" title="1:1 인스타">1:1</button>
       </div>
+      <button type="button" class="toggle-chip adj-toggle" id="adjustToggle" aria-pressed="false" aria-controls="adjustPanel" title="세부 조정 펼치기/접기 (Adjust · WB · Film)">
+        <svg class="glyph" aria-hidden="true"><use href="#g-sliders"></use></svg>조정
+        <span class="chip-dot" id="adjChangedDot" aria-hidden="true" hidden></span>
+      </button>
     </div>
 
-    <!-- 세부 조정: 탭 → 가로 항목 칩 바 → 선택 항목 슬라이더 1개 -->
-    <section class="panel adjust-panel" id="adjustPanel">
+    <!-- 세부 조정: 탭 → 가로 항목 칩 바 → 선택 항목 슬라이더 1개 (촬영에선 기본 접힘) -->
+    <section class="panel adjust-panel" id="adjustPanel" hidden>
       <div class="adj-head">
         <div class="subtabs" role="tablist" aria-label="보정 종류">
           <button type="button" class="subtab active" id="subAdjust" data-sub="adjust" role="tab" aria-selected="true">Adjust</button>
@@ -1426,6 +1547,7 @@
           <button type="button" class="subtab" id="subFilm" data-sub="film" role="tab" aria-selected="false">Film</button>
         </div>
         <div class="adj-head-actions">
+          <button type="button" class="mini-btn" id="adjClose" title="조정 패널 접기">접기 ▴</button>
           <button type="button" class="mini-btn" id="adjResetOne" title="지금 고른 항목만 기본값으로">항목 초기화</button>
           <button type="button" class="mini-btn" id="adjResetAll" title="이 탭의 모든 항목을 기본값으로">전체 초기화</button>
         </div>
@@ -1465,6 +1587,14 @@
 
 <!-- 촬영 모드 하단 바 -->
 <div class="bottom-bar" id="shootBar">
+  <div class="capture-mode" id="captureMode" role="tablist" aria-label="촬영 모드 (사진 / 영상)">
+    <button type="button" class="cap-mode active" id="modePhoto" role="tab" aria-selected="true" data-mode="photo">
+      <svg class="glyph" aria-hidden="true"><use href="#g-camera"></use></svg>사진
+    </button>
+    <button type="button" class="cap-mode" id="modeVideo" role="tab" aria-selected="false" data-mode="video">
+      <svg class="glyph" aria-hidden="true"><use href="#g-video"></use></svg>영상
+    </button>
+  </div>
   <div class="bottom-inner shoot-bar-inner" id="shootBarInner">
     <button type="button" class="thumb-btn" id="thumbBtn" aria-label="마지막 사진 보기">최근</button>
     <button type="button" class="shutter-btn" id="shutterBtn" aria-label="촬영">
@@ -1490,19 +1620,20 @@
   <div class="modal-backdrop" id="modalBackdrop"></div>
   <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="촬영 결과">
     <div class="modal-head">
-      <span class="modal-title">현상 완료 · <span class="sub" id="modalPreset">iPhone 4 · 2010</span></span>
+      <span class="modal-title"><span id="modalTitleMain">현상 완료</span> · <span class="sub" id="modalPreset">iPhone 4 · 2010</span></span>
       <button type="button" class="icon-btn" id="modalClose" aria-label="닫기">
         <svg class="glyph" aria-hidden="true"><use href="#g-x"></use></svg>
       </button>
     </div>
-    <div class="modal-img-wrap">
+    <div class="modal-img-wrap" id="modalMediaWrap">
       <img id="modalImg" alt="현상된 사진" />
+      <video id="modalVideo" controls playsinline autoplay loop muted hidden></video>
     </div>
     <div class="modal-actions">
       <button type="button" class="save-btn" id="modalSave">
-        <svg class="glyph" aria-hidden="true"><use href="#g-share"></use></svg>사진 저장 (공유 시트)
+        <svg class="glyph" aria-hidden="true"><use href="#g-share"></use></svg><span id="modalSaveText">사진 저장 (공유 시트)</span>
       </button>
-      <div class="modal-actions-row">
+      <div class="modal-actions-row" id="modalActionsRow">
         <button type="button" class="action-btn" id="modalEdit">
           <svg class="glyph" aria-hidden="true"><use href="#g-sliders"></use></svg>세부 편집으로
         </button>
@@ -1824,9 +1955,12 @@
   const topbarEl = document.querySelector('.topbar');
   const appEl = document.querySelector('.app');
   const quickBar = $('quickBar'), adjustPanel = $('adjustPanel');
+  const adjustToggle = $('adjustToggle'), adjChangedDot = $('adjChangedDot'), adjClose = $('adjClose');
   const adjChipBar = $('adjChipBar'), adjSlider = $('adjSlider'), adjLabel = $('adjLabel'), adjValEl = $('adjVal');
   const lxFlash = $('lxFlash');
   const liveStatus = $('liveStatus');
+  const modePhoto = $('modePhoto'), modeVideo = $('modeVideo');
+  const recTimer = $('recTimer'), recTimerText = $('recTimerText');
   const eraBadge = $('eraBadge'), editEra = $('editEra');
   const eraLabels = [eraBadge, editEra].map(b => b && b.querySelector('.era-label')).filter(Boolean);
   const eraSelects = [['eraSelectShoot', 'eraPrevShoot', 'eraNextShoot'], ['eraSelectEdit', 'eraPrevEdit', 'eraNextEdit']]
@@ -1846,7 +1980,13 @@
 
   const modal = $('previewModal');
   const modalImg = $('modalImg');
+  const modalVideo = $('modalVideo');
   const modalPreset = $('modalPreset');
+  const modalTitleMain = $('modalTitleMain');
+  const modalSaveText = $('modalSaveText');
+  const modalActionsRow = $('modalActionsRow');
+  const modalEditBtn = $('modalEdit');
+  const shutterBtn = $('shutterBtn');
 
   let sourceCanvas = document.createElement('canvas');
   let toastTimer = null;
@@ -1861,6 +2001,32 @@
   let shotBusy = false;
   let exporting = false;
   let modalOpen = false;
+
+  let captureMode = 'photo';                 // 'photo' | 'video'
+  const adjustOpen = { shoot: false, edit: true }; // 촬영은 기본 접힘, 편집은 기본 펼침
+
+  // Video recording state (canvas captureStream + MediaRecorder)
+  let recording = false;
+  let recStarting = false;
+  let recDiscard = false;
+  let recRecorder = null;
+  let recStream = null;
+  let recAudioStream = null;
+  let recCanvas = null;
+  let recCtx = null;
+  let recNoisePattern = null;
+  let recRaf = 0;
+  let recLastDraw = 0;
+  let recStartTs = 0;
+  let recTimerInt = 0;
+  let recChunks = [];
+  let recMime = '';
+  let recExt = 'mp4';
+  let recDurationMs = 0;
+  let lastVideo = null;                      // { blob, file, url, filename, mime, durationMs }
+  let lastKind = 'photo';                    // 'photo' | 'video'
+  let modalKind = 'photo';
+  let recAbortToast = false;
 
   let lastShot = null;        // { blob, file, url, rawCanvas }
   let lastThumbUrl = null;
@@ -2300,45 +2466,55 @@
     return `sepia(${sepia}) saturate(${sat}) hue-rotate(${hue}deg) contrast(${contrast}) brightness(${bright})`;
   }
 
+  // Live tint colour + opacity for the .lx-tint soft-light layer (shared with the video recorder)
+  function liveTint() {
+    const p = PRESETS[state.preset];
+    const f = state.fade / 100;
+    const uw = state.adjWarm / 50; // warm(+) / cool(-)
+    const ut = state.adjTint / 50; // magenta(+) / green(-)
+    let tr = 128 + p.highTint[0] * 5;
+    let tg = 128 + p.highTint[1] * 5;
+    let tb = 128 + p.highTint[2] * 5;
+    if (uw > 0) {
+      tr += (255 - tr) * uw * 0.8;
+      tg += (180 - tg) * uw * 0.65;
+      tb += (95 - tb) * uw * 0.65;
+    } else if (uw < 0) {
+      const k = -uw;
+      tr += (95 - tr) * k * 0.7;
+      tg += (150 - tg) * k * 0.6;
+      tb += (240 - tb) * k * 0.7;
+    }
+    if (ut > 0) {
+      tr += (255 - tr) * ut * 0.6;
+      tg += (110 - tg) * ut * 0.6;
+      tb += (215 - tb) * ut * 0.6;
+    } else if (ut < 0) {
+      const k = -ut;
+      tr += (110 - tr) * k * 0.6;
+      tg += (235 - tg) * k * 0.6;
+      tb += (140 - tb) * k * 0.6;
+    }
+    return {
+      r: clamp(tr, 0, 255) | 0,
+      g: clamp(tg, 0, 255) | 0,
+      b: clamp(tb, 0, 255) | 0,
+      opacity: Number(clamp(0.16 + f * 0.32 + Math.abs(uw) * 0.22 + Math.abs(ut) * 0.22, 0, 0.85).toFixed(2))
+    };
+  }
+
   function applyLive() {
     const p = PRESETS[state.preset];
     const f = state.fade / 100;
 
     camVideo.style.filter = liveFilter();
 
-    const uw = state.adjWarm / 50; // warm(+) / cool(-)
-    const ut = state.adjTint / 50; // magenta(+) / green(-)
     if (p.bw) {
       lxTint.style.opacity = '0';
     } else {
-      let tr = 128 + p.highTint[0] * 5;
-      let tg = 128 + p.highTint[1] * 5;
-      let tb = 128 + p.highTint[2] * 5;
-      if (uw > 0) {
-        tr += (255 - tr) * uw * 0.8;
-        tg += (180 - tg) * uw * 0.65;
-        tb += (95 - tb) * uw * 0.65;
-      } else if (uw < 0) {
-        const k = -uw;
-        tr += (95 - tr) * k * 0.7;
-        tg += (150 - tg) * k * 0.6;
-        tb += (240 - tb) * k * 0.7;
-      }
-      if (ut > 0) {
-        tr += (255 - tr) * ut * 0.6;
-        tg += (110 - tg) * ut * 0.6;
-        tb += (215 - tb) * ut * 0.6;
-      } else if (ut < 0) {
-        const k = -ut;
-        tr += (110 - tr) * k * 0.6;
-        tg += (235 - tg) * k * 0.6;
-        tb += (140 - tb) * k * 0.6;
-      }
-      const r = clamp(tr, 0, 255) | 0;
-      const g = clamp(tg, 0, 255) | 0;
-      const b = clamp(tb, 0, 255) | 0;
-      lxTint.style.background = `linear-gradient(160deg, rgba(${r},${g},${b},0.95), rgba(${r},${g},${b},0.5))`;
-      lxTint.style.opacity = clamp(0.16 + f * 0.32 + Math.abs(uw) * 0.22 + Math.abs(ut) * 0.22, 0, 0.85).toFixed(2);
+      const tint = liveTint();
+      lxTint.style.background = `linear-gradient(160deg, rgba(${tint.r},${tint.g},${tint.b},0.95), rgba(${tint.r},${tint.g},${tint.b},0.5))`;
+      lxTint.style.opacity = tint.opacity.toFixed(2);
     }
 
     lxGrain.style.opacity = clamp((state.grain / 100) * 0.62, 0, 0.75).toFixed(2);
@@ -2611,6 +2787,37 @@
         try { adjChipBar.scrollTo({ left, behavior: 'smooth' }); } catch { adjChipBar.scrollLeft = left; }
       }
     }
+    updateAdjIndicator();
+  }
+
+  /* =========================================================
+     Collapsible adjust panel (촬영: 기본 접힘 → 뷰파인더가 커짐 / 편집: 기본 펼침)
+     ========================================================= */
+  function hasActiveAdjust() {
+    for (const k of ALL_ADJ_KEYS) if (Number(state[k]) !== 0) return true;
+    for (const k of FILM_KEYS) if (Math.round(Number(state[k])) !== Math.round(Number(PRESETS[state.preset][k]))) return true;
+    return false;
+  }
+
+  function updateAdjIndicator() {
+    if (adjChangedDot) adjChangedDot.hidden = !hasActiveAdjust();
+  }
+
+  function syncAdjustVisibility() {
+    const open = !!adjustOpen[activeTab];
+    if (adjustPanel) adjustPanel.hidden = !open;
+    if (adjustToggle) adjustToggle.setAttribute('aria-pressed', String(open));
+    updateAdjIndicator();
+  }
+
+  function toggleAdjust(force) {
+    const open = force === undefined ? !adjustOpen[activeTab] : !!force;
+    if (adjustOpen[activeTab] === open) { syncAdjustVisibility(); return; }
+    adjustOpen[activeTab] = open;
+    syncAdjustVisibility();
+    fitViewerSize();
+    updateStageRatio();
+    kickVideoLayer('adjust-toggle');
   }
 
   function changeAdjKey(key) {
@@ -2767,6 +2974,7 @@
   }
 
   function stopCamera() {
+    if (recording) stopRecording(true);
     camReady = false;
     camStarting = false;
     camGen += 1;
@@ -2849,6 +3057,7 @@
   }
 
   async function flipCamera() {
+    if (recording || recStarting) { showToast('녹화 중에는 카메라를 전환할 수 없어요'); return; }
     if (camStarting) return;
     const next = facingMode === 'environment' ? 'user' : 'environment';
     const prev = facingMode;
@@ -3014,18 +3223,391 @@
       if (lastShot && lastShot.url) URL.revokeObjectURL(lastShot.url);
       lastShot = { blob, file, url: URL.createObjectURL(blob), filename, w: meta.outW, h: meta.outH };
       makeThumb(exportCanvas);
-      openPreview();
+      lastKind = 'photo';
+      openPreview('photo');
     }, 'image/jpeg', 0.92);
   }
 
   /* =========================================================
-     Preview modal
+     Video recording (offscreen canvas → captureStream(30) → MediaRecorder)
+     Every frame: live <video> crop + preset liveFilter() + Adjust/WB/Film
+     overlays (tint · leak · grain · vignette) + ON stamps → 30 fps, short side 720 px.
+     Mic audio is mixed in when allowed; denied mic → silent video.
      ========================================================= */
-  function openPreview() {
+  const REC_MIMES = [
+    ['video/mp4;codecs=avc1,mp4a.40.2', 'mp4'],
+    ['video/mp4', 'mp4'],
+    ['video/webm;codecs=vp9,opus', 'webm'],
+    ['video/webm;codecs=vp8,opus', 'webm'],
+    ['video/webm', 'webm']
+  ];
+  const supportsCtxFilter = (() => {
+    try { const cc = document.createElement('canvas').getContext('2d'); return typeof cc.filter === 'string'; } catch (e) { return false; }
+  })();
+
+  function pickRecMime() {
+    if (typeof window.MediaRecorder !== 'function') return null;
+    if (typeof MediaRecorder.isTypeSupported !== 'function') return { mime: '', ext: 'webm' };
+    for (const [mt, ext] of REC_MIMES) {
+      try { if (MediaRecorder.isTypeSupported(mt)) return { mime: mt, ext }; } catch (e) {}
+    }
+    return { mime: '', ext: 'webm' };
+  }
+
+  function fmtClock(ms) {
+    const s = Math.max(0, Math.floor((ms || 0) / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function makeVideoFileName(prefix) {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    return `oldcam-video-${prefix}-${stamp}.${recExt}`;
+  }
+
+  function ensureNoiseTile() {
+    const t = document.createElement('canvas');
+    t.width = 180; t.height = 180;
+    const tc = t.getContext('2d');
+    const id = tc.createImageData(180, 180);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = (Math.random() * 256) | 0;
+      d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+    }
+    tc.putImageData(id, 0, 0);
+    return t;
+  }
+
+  function recCropFor(vw, vh, targetAr) {
+    if (Math.abs(vw / vh - targetAr) < 0.01) return { sx: 0, sy: 0, sw: vw, sh: vh };
+    if (vw / vh > targetAr) {
+      const sw = vh * targetAr;
+      return { sx: (vw - sw) / 2, sy: 0, sw, sh: vh };
+    }
+    const sh = vw / targetAr;
+    return { sx: 0, sy: (vh - sh) / 2, sw: vw, sh };
+  }
+
+  function drawRecOverlays(c, w, h) {
+    const p = PRESETS[state.preset];
+
+    // Tint (soft-light) — same colour / opacity as the live .lx-tint layer
+    if (!p.bw) {
+      const tint = liveTint();
+      if (tint.opacity > 0) {
+        c.save();
+        c.globalCompositeOperation = 'soft-light';
+        c.globalAlpha = tint.opacity;
+        const g = c.createLinearGradient(0, 0, w * 0.94, h);
+        g.addColorStop(0, `rgba(${tint.r},${tint.g},${tint.b},1)`);
+        g.addColorStop(1, `rgba(${tint.r},${tint.g},${tint.b},0.53)`);
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+        c.restore();
+      }
+    }
+
+    // Light leak (screen)
+    if (state.leak > 0 && !p.bw) {
+      const a = (state.leak / 100) * 0.55;
+      const x = (state.leakSeed % 2 === 0 ? 0.94 : 0.06) * w;
+      const y = (state.leakSeed % 3 === 0 ? 0.14 : 0.34) * h;
+      const R = Math.max(w, h) * 0.62;
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      const g = c.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, `rgba(255,138,60,${a.toFixed(3)})`);
+      g.addColorStop(0.3, `rgba(255,76,52,${(a * 0.55).toFixed(3)})`);
+      g.addColorStop(0.66, `rgba(255,198,120,${(a * 0.16).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+      c.restore();
+    }
+
+    // Film grain (overlay noise tile, same opacity as live .lx-grain)
+    const gOp = clamp((state.grain / 100) * 0.62, 0, 0.75);
+    if (gOp > 0.01 && recNoisePattern) {
+      c.save();
+      c.globalCompositeOperation = 'overlay';
+      c.globalAlpha = gOp;
+      c.fillStyle = recNoisePattern;
+      c.fillRect(0, 0, w, h);
+      c.restore();
+    }
+
+    // Vignette (elliptical, same stops as the live CSS radial gradient)
+    if (state.vignette > 0) {
+      const va = (state.vignette / 100) * 0.72;
+      c.save();
+      c.translate(w / 2, h / 2);
+      c.scale(1, h / w);
+      const R = w * Math.SQRT1_2;
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+      g.addColorStop(0, 'rgba(10,8,6,0)');
+      g.addColorStop(0.42, 'rgba(10,8,6,0)');
+      g.addColorStop(1, `rgba(10,8,6,${va.toFixed(3)})`);
+      c.fillStyle = g;
+      c.fillRect(-w / 2, -w / 2, w, w);
+      c.restore();
+    }
+
+    // Stamps (top-left model / bottom-right date·time) — read live every frame, so
+    // switching preset or toggling stamps mid-recording shows up immediately.
+    if (state.modelStamp) drawModelStamp(c, w, h);
+    if (state.timeStamp) drawTimeStamp(c, w, h);
+  }
+
+  function drawRecFrame() {
+    if (!recCtx || !recCanvas) return;
+    const w = recCanvas.width, h = recCanvas.height;
+    const c = recCtx;
+    const vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+    if (!vw || !vh) return;
+    const crop = recCropFor(vw, vh, w / h);
+    c.save();
+    if (supportsCtxFilter) c.filter = liveFilter();
+    if (facingMode === 'user') { c.translate(w, 0); c.scale(-1, 1); }
+    c.drawImage(camVideo, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
+    c.restore();
+    if (supportsCtxFilter) c.filter = 'none';
+    drawRecOverlays(c, w, h);
+  }
+
+  function recLoop(ts) {
+    if (!recording) return;
+    if (ts - recLastDraw >= 32) {   // ~30 fps cap
+      recLastDraw = ts;
+      try { drawRecFrame(); } catch (e) {}
+    }
+    recRaf = requestAnimationFrame(recLoop);
+  }
+
+  function startRecTimer() {
+    const tick = () => { recTimerText.textContent = fmtClock(performance.now() - recStartTs); };
+    tick();
+    clearInterval(recTimerInt);
+    recTimerInt = setInterval(tick, 250);
+  }
+  function stopRecTimer() {
+    clearInterval(recTimerInt);
+    recTimerInt = 0;
+  }
+
+  function updateShutterAria() {
+    shutterBtn.setAttribute('aria-label', captureMode === 'video' ? (recording ? '녹화 정지' : '영상 녹화 시작') : '촬영');
+  }
+
+  function cleanupRecStreams() {
+    if (recRaf) { cancelAnimationFrame(recRaf); recRaf = 0; }
+    try { if (recStream) recStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    try { if (recAudioStream) recAudioStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    recStream = null;
+    recAudioStream = null;
+    recRecorder = null;
+  }
+
+  async function startRecording() {
+    if (recording || recStarting || modalOpen || shotBusy) return;
+    if (!camReady || !stream) {
+      showToast(camFailed ? '카메라가 꺼져 있어요. 다시 시도 버튼을 눌러 주세요' : '카메라가 아직 준비 중이에요');
+      return;
+    }
+    if (typeof window.MediaRecorder !== 'function' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
+      showToast('이 브라우저에서는 영상 녹화가 지원되지 않아요');
+      return;
+    }
+    const picked = pickRecMime();
+    if (!picked) { showToast('이 브라우저에서는 영상 녹화가 지원되지 않아요'); return; }
+
+    recStarting = true;
+    shootBarInner.classList.add('busy');
+    let audioDenied = false;
+    try {
+      // Short side 720 px, matched to the current viewfinder ratio
+      // (3:4 → 720×960, 4:3 → 960×720, 1:1 → 720×720, 9:16 → 720×1280 …)
+      const ar = stageAr();
+      let w, h;
+      if (ar < 0.999) { w = 720; h = Math.max(2, Math.round(720 / ar / 2) * 2); }
+      else if (ar > 1.001) { h = 720; w = Math.max(2, Math.round(720 * ar / 2) * 2); }
+      else { w = 720; h = 720; }
+      recCanvas = document.createElement('canvas');
+      recCanvas.width = w;
+      recCanvas.height = h;
+      recCtx = recCanvas.getContext('2d', { alpha: false });
+      recCtx.imageSmoothingEnabled = true;
+      recNoisePattern = recCtx.createPattern(ensureNoiseTile(), 'repeat');
+
+      // Optional microphone track — silent video when denied / unavailable
+      recAudioStream = null;
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        try {
+          recAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (e) {
+          recAudioStream = null;
+          const nm = e && e.name ? e.name : '';
+          if (nm === 'NotAllowedError' || nm === 'PermissionDeniedError' || nm === 'SecurityError') audioDenied = true;
+        }
+      }
+      // Abort silently if the view changed while the mic prompt was up
+      if (activeTab !== 'shoot' || !camReady || !stream || modalOpen) {
+        if (recAudioStream) recAudioStream.getTracks().forEach(t => t.stop());
+        recAudioStream = null;
+        return;
+      }
+
+      recStream = recCanvas.captureStream(30);
+      if (recAudioStream) recAudioStream.getAudioTracks().forEach(t => recStream.addTrack(t));
+
+      const opts = { videoBitsPerSecond: 5000000, audioBitsPerSecond: 128000 };
+      if (picked.mime) opts.mimeType = picked.mime;
+      try {
+        recRecorder = new MediaRecorder(recStream, opts);
+      } catch (e) {
+        try {
+          delete opts.audioBitsPerSecond;
+          recRecorder = new MediaRecorder(recStream, opts);
+        } catch (e2) {
+          try { recRecorder = new MediaRecorder(recStream); } catch (e3) { recRecorder = null; }
+        }
+      }
+      if (!recRecorder) {
+        showToast('영상 녹화를 시작하지 못했어요');
+        cleanupRecStreams();
+        return;
+      }
+      recMime = recRecorder.mimeType || picked.mime || 'video/webm';
+      recExt = recMime.includes('mp4') ? 'mp4' : 'webm';
+
+      recChunks = [];
+      recDiscard = false;
+      recRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+      recRecorder.onerror = () => { showToast('녹화 중 문제가 생겼어요'); };
+      recRecorder.onstop = finalizeRecording;
+
+      recLastDraw = 0;
+      drawRecFrame();               // seed the first frame before recording starts
+      recStartTs = performance.now();
+      recDurationMs = 0;
+      recording = true;
+      updateShutterAria();
+      recRecorder.start(1000);
+      recRaf = requestAnimationFrame(recLoop);
+
+      shootBarInner.classList.add('recording');
+      recTimer.hidden = false;
+      liveStatus.hidden = true;
+      startRecTimer();
+      if (audioDenied) showToast('마이크 권한이 없어 무음으로 녹화해요');
+      else if (!supportsCtxFilter) showToast('이 브라우저에서는 영상에 필터가 일부만 입혀져요');
+    } catch (err) {
+      recording = false;
+      cleanupRecStreams();
+      showToast('영상 녹화를 시작하지 못했어요');
+    } finally {
+      recStarting = false;
+      shootBarInner.classList.remove('busy');
+    }
+  }
+
+  function stopRecording(discard) {
+    if (!recording || !recRecorder) return;
+    recording = false;
+    if (discard) recDiscard = true;
+    recDurationMs = Math.max(0, performance.now() - recStartTs);
+    if (recRaf) { cancelAnimationFrame(recRaf); recRaf = 0; }
+    stopRecTimer();
+    shootBarInner.classList.remove('recording');
+    recTimer.hidden = true;
+    liveStatus.hidden = false;
+    updateShutterAria();
+    const rec = recRecorder;
+    try {
+      if (rec.state !== 'inactive') rec.stop();
+      else finalizeRecording();
+    } catch (e) {
+      finalizeRecording();
+    }
+  }
+
+  function finalizeRecording() {
+    stopRecTimer();
+    if (recRaf) { cancelAnimationFrame(recRaf); recRaf = 0; }
+    const chunks = recChunks;
+    recChunks = [];
+    const mime = recMime || 'video/webm';
+    // Stop capture/mic tracks now that the recorder has flushed its last chunk
+    try { if (recStream) recStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    try { if (recAudioStream) recAudioStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    recStream = null;
+    recAudioStream = null;
+    recRecorder = null;
+    const wasDiscard = recDiscard;
+    recDiscard = false;
+    recording = false;
+    if (shootBarInner.classList.contains('recording')) {
+      shootBarInner.classList.remove('recording');
+      recTimer.hidden = true;
+      liveStatus.hidden = false;
+    }
+    updateShutterAria();
+    if (wasDiscard) return;
+
+    const blob = new Blob(chunks, { type: mime });
+    if (!blob.size) {
+      showToast('영상을 저장하지 못했어요');
+      return;
+    }
+    const filename = makeVideoFileName(state.preset);
+    let file = null;
+    try { file = new File([blob], filename, { type: mime }); } catch (e) { file = null; }
+    if (lastVideo && lastVideo.url) URL.revokeObjectURL(lastVideo.url);
+    lastVideo = { blob, file, url: URL.createObjectURL(blob), filename, mime, durationMs: recDurationMs };
+    lastKind = 'video';
+    try { if (recCanvas) makeThumb(recCanvas); } catch (e) {}
+    openPreview('video');
+  }
+
+  /* =========================================================
+     Preview modal (photo + video)
+     ========================================================= */
+  function openPreview(kind) {
+    const k = kind || lastKind || 'photo';
+    if (k === 'video') {
+      if (!lastVideo) return;
+      modalKind = 'video';
+      modalOpen = true;
+      modalTitleMain.textContent = '녹화 완료';
+      modalPreset.textContent = `${PRESETS[state.preset].label} · ${fmtClock(lastVideo.durationMs)}`;
+      modalImg.hidden = true;
+      modalImg.removeAttribute('src');
+      modalVideo.hidden = false;
+      modalVideo.src = lastVideo.url;
+      try { modalVideo.currentTime = 0; } catch (e) {}
+      try { const pr = modalVideo.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+      modalEditBtn.hidden = true;
+      modalActionsRow.classList.add('single');
+      modalSaveText.textContent = '영상 저장 (공유 시트)';
+      modal.hidden = false;
+      stopCamera();
+      return;
+    }
     if (!lastShot) return;
+    modalKind = 'photo';
     modalOpen = true;
+    modalTitleMain.textContent = '현상 완료';
     modalPreset.textContent = PRESETS[state.preset].label;
+    try { modalVideo.pause(); } catch (e) {}
+    modalVideo.hidden = true;
+    modalVideo.removeAttribute('src');
+    try { modalVideo.load(); } catch (e) {}
+    modalImg.hidden = false;
     modalImg.src = lastShot.url;
+    modalEditBtn.hidden = false;
+    modalActionsRow.classList.remove('single');
+    modalSaveText.textContent = '사진 저장 (공유 시트)';
     modal.hidden = false;
     stopCamera();
   }
@@ -3033,6 +3615,11 @@
   function closePreview(restartCamera) {
     modalOpen = false;
     modal.hidden = true;
+    try { modalVideo.pause(); } catch (e) {}
+    if (!modalVideo.hidden) {
+      modalVideo.removeAttribute('src');
+      try { modalVideo.load(); } catch (e) {}
+    }
     if (restartCamera && activeTab === 'shoot') startCamera();
   }
 
@@ -3050,10 +3637,12 @@
     setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
   }
 
-  async function deliverBlob(blob, filename) {
+  async function deliverBlob(blob, filename, mime) {
     if (!blob) { showToast('저장 파일 생성에 실패했어요'); return; }
+    const type = mime || blob.type || 'image/jpeg';
+    const isVideo = type.startsWith('video');
     let file = null;
-    try { file = new File([blob], filename, { type: 'image/jpeg' }); } catch { file = null; }
+    try { file = new File([blob], filename, { type }); } catch { file = null; }
     if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: '올드폰 카메라' });
@@ -3073,12 +3662,16 @@
       }
     }
     downloadBlob(blob, filename);
-    showToast('사진을 저장했어요 · 공유 시트에서도 저장할 수 있어요');
+    showToast(isVideo ? '영상을 저장했어요 · 공유 시트에서도 저장할 수 있어요' : '사진을 저장했어요 · 공유 시트에서도 저장할 수 있어요');
   }
 
   $('modalSave').addEventListener('click', () => {
+    if (modalKind === 'video') {
+      if (lastVideo) deliverBlob(lastVideo.blob, lastVideo.filename, lastVideo.mime);
+      return;
+    }
     if (!lastShot) return;
-    deliverBlob(lastShot.blob, lastShot.filename);
+    deliverBlob(lastShot.blob, lastShot.filename, 'image/jpeg');
   });
 
   $('modalEdit').addEventListener('click', () => {
@@ -3092,12 +3685,42 @@
   $('modalBackdrop').addEventListener('click', () => closePreview(true));
 
   $('thumbBtn').addEventListener('click', () => {
-    if (!lastShot) { showToast('아직 찍은 사진이 없어요'); return; }
-    openPreview();
+    if (lastKind === 'video' && lastVideo) { openPreview('video'); return; }
+    if (lastShot) { openPreview('photo'); return; }
+    showToast('아직 찍은 사진이 없어요');
   });
 
-  $('shutterBtn').addEventListener('click', takePhoto);
+  $('shutterBtn').addEventListener('click', () => {
+    if (captureMode === 'video') {
+      if (recording) stopRecording();
+      else startRecording();
+    } else {
+      takePhoto();
+    }
+  });
   $('flipBtn').addEventListener('click', flipCamera);
+
+  // 사진 | 영상 capture-mode capsule
+  function setCaptureMode(mode) {
+    if (recording || recStarting) { showToast('녹화 중에는 모드를 바꿀 수 없어요'); return; }
+    mode = mode === 'video' ? 'video' : 'photo';
+    if (mode === captureMode) return;
+    captureMode = mode;
+    const isV = mode === 'video';
+    modePhoto.classList.toggle('active', !isV);
+    modePhoto.setAttribute('aria-selected', String(!isV));
+    modeVideo.classList.toggle('active', isV);
+    modeVideo.setAttribute('aria-selected', String(isV));
+    shootBarInner.classList.toggle('video-mode', isV);
+    updateShutterAria();
+    showToast(isV ? '영상 모드 · 셔터를 누르면 필터가 입혀진 영상이 녹화돼요' : '사진 모드');
+  }
+  modePhoto.addEventListener('click', () => setCaptureMode('photo'));
+  modeVideo.addEventListener('click', () => setCaptureMode('video'));
+
+  // 조정 접기/펼치기 (퀵 바 토글 + 패널의 접기 버튼)
+  if (adjustToggle) adjustToggle.addEventListener('click', () => toggleAdjust());
+  if (adjClose) adjClose.addEventListener('click', () => toggleAdjust(false));
 
   $('fbRetry').addEventListener('click', () => { camFailed = false; camFallback.hidden = true; startCamera(); });
   $('fbEdit').addEventListener('click', () => setTab('edit'));
@@ -3107,6 +3730,7 @@
      ========================================================= */
   function setTab(tab) {
     if (tab !== 'shoot' && tab !== 'edit') tab = 'shoot';
+    if ((recording || recStarting) && tab !== activeTab) { showToast('녹화를 먼저 멈춰 주세요'); return; }
     activeTab = tab;
     const isShoot = tab === 'shoot';
 
@@ -3122,6 +3746,7 @@
     editBar.hidden = isShoot;
     hintEdit.hidden = isShoot;
 
+    syncAdjustVisibility();
     fitViewerSize();
     if (isShoot) {
       updateStageRatio();
@@ -3258,6 +3883,7 @@
   $('ratioRow').addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
+    if (recording || recStarting) { showToast('녹화 중에는 비율을 바꿀 수 없어요'); return; }
     state.ratio = btn.dataset.ratio;
     lsSet('oldcam_ratio', state.ratio);
     syncUI();
@@ -3341,9 +3967,11 @@
      ========================================================= */
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      stopCamera();
-    } else if (activeTab === 'shoot' && !modalOpen && !camFailed) {
-      startCamera();
+      if (recording) recAbortToast = true;
+      stopCamera();   // a running recording is stopped & discarded here
+    } else {
+      if (recAbortToast) { recAbortToast = false; showToast('화면을 벗어나 녹화가 중단됐어요'); }
+      if (activeTab === 'shoot' && !modalOpen && !camFailed) startCamera();
     }
   });
 
@@ -3398,7 +4026,25 @@
     formatTimeStamp,
     ADJ_GROUPS,
     getActiveGroup: () => activeGroup,
-    getGroupKey: () => groupKey[activeGroup]
+    getGroupKey: () => groupKey[activeGroup],
+    // v7: collapsible adjust panel + video capture
+    toggleAdjust,
+    syncAdjustVisibility,
+    hasActiveAdjust,
+    setCaptureMode,
+    startRecording,
+    stopRecording,
+    getCaptureMode: () => captureMode,
+    getAdjustOpen: () => ({ ...adjustOpen }),
+    isRecording: () => recording,
+    getLastVideo: () => lastVideo,
+    getModalKind: () => modalKind,
+    getRecState: () => ({
+      recording, recStarting, mime: recMime, ext: recExt, durationMs: recDurationMs,
+      recSize: recCanvas ? { w: recCanvas.width, h: recCanvas.height } : null,
+      hasAudio: !!(recAudioStream && recAudioStream.getAudioTracks().length),
+      hasRecorder: !!recRecorder
+    })
   };
 })();
 </script>
