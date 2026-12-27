@@ -1890,12 +1890,12 @@
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
   const DEFAULT_PRESET = 'ip4';
-  const ADJUST_KEYS = ['exposure', 'clarity', 'highlights', 'shadows', 'adjContrast', 'adjBright', 'whites', 'blacks', 'adjSat', 'vibrance'];
+  const ADJUST_KEYS = ['exposure', 'clarity', 'sharpening', 'highlights', 'shadows', 'adjContrast', 'adjBright', 'whites', 'blacks', 'adjSat', 'vibrance'];
   const WB_KEYS = ['adjWarm', 'adjTint'];
   const ALL_ADJ_KEYS = ADJUST_KEYS.concat(WB_KEYS);
   const FILM_KEYS = ['grain', 'leak', 'vignette', 'fade'];
   const ADJ_LS = {
-    exposure: 'oldcam_exposure', clarity: 'oldcam_clarity', highlights: 'oldcam_highlights', shadows: 'oldcam_shadows',
+    exposure: 'oldcam_exposure', clarity: 'oldcam_clarity', sharpening: 'oldcam_sharpening', highlights: 'oldcam_highlights', shadows: 'oldcam_shadows',
     adjContrast: 'oldcam_adj_contrast', adjBright: 'oldcam_adj_bright', whites: 'oldcam_whites', blacks: 'oldcam_blacks',
     adjSat: 'oldcam_adj_sat', vibrance: 'oldcam_vibrance', adjWarm: 'oldcam_adj_warm', adjTint: 'oldcam_adj_tint'
   };
@@ -1912,6 +1912,7 @@
     fade: Number(lsGet('oldcam_fade', PRESETS[DEFAULT_PRESET].fade)),
     exposure: adjVal('exposure'),
     clarity: adjVal('clarity'),
+    sharpening: adjVal('sharpening'),
     highlights: adjVal('highlights'),
     shadows: adjVal('shadows'),
     adjContrast: adjVal('adjContrast'),
@@ -2136,6 +2137,59 @@
     return { sx: 0, sy: (srcH - sh) / 2, sw: srcW, sh };
   }
 
+  /* =========================================================
+     v9: Sharpening (선명하게) — single lightweight 3×3 pixel pass
+       amount > 0 : unsharp mask (4-neighbour Laplacian, edge-clamped)
+       amount < 0 : soft 4-neighbour blur blend (old-lens haze)
+       amount === 0 : skipped (zero cost, output identical to v8)
+     Shared by the 960px edit preview and the 2048px export/shot canvas.
+     Runs before colour grading and film grain, so grain stays natural.
+     step = sample spacing (1 at 960px preview, 2 at 2048px export) so the look matches 1:1.
+     ========================================================= */
+  function applySharpeningPixels(d, w, h, amount, step) {
+    if (!amount || w < 2 || h < 2) return;
+    const st = Math.max(1, Math.round(step || 1));
+    const src = new Uint8ClampedArray(d);   // read-only copy (Uint8Clamped rounds + clamps writes)
+    if (amount > 0) {
+      const a = (amount / 50) * 0.85;        // 0 → 0.85 at +50
+      const c0 = 1 + 4 * a;
+      for (let y = 0; y < h; y++) {
+        const yU = y >= st ? y - st : 0;
+        const yD = y < h - st ? y + st : h - 1;
+        const row = y * w, rowU = yU * w, rowD = yD * w;
+        for (let x = 0; x < w; x++) {
+          const xL = x >= st ? x - st : 0;
+          const xR = x < w - st ? x + st : w - 1;
+          const i = (row + x) * 4;
+          const iL = (row + xL) * 4, iR = (row + xR) * 4;
+          const iU = (rowU + x) * 4, iD = (rowD + x) * 4;
+          d[i]     = src[i]     * c0 - a * (src[iL]     + src[iR]     + src[iU]     + src[iD]);
+          d[i + 1] = src[i + 1] * c0 - a * (src[iL + 1] + src[iR + 1] + src[iU + 1] + src[iD + 1]);
+          d[i + 2] = src[i + 2] * c0 - a * (src[iL + 2] + src[iR + 2] + src[iU + 2] + src[iD + 2]);
+        }
+      }
+    } else {
+      const t = (-amount / 50) * 0.9;         // 0 → 0.9 at -50
+      const c0 = 1 - t;                       // centre weight
+      const nb = t * 0.25;                    // each 4-neighbour weight (sum = 1)
+      for (let y = 0; y < h; y++) {
+        const yU = y >= st ? y - st : 0;
+        const yD = y < h - st ? y + st : h - 1;
+        const row = y * w, rowU = yU * w, rowD = yD * w;
+        for (let x = 0; x < w; x++) {
+          const xL = x >= st ? x - st : 0;
+          const xR = x < w - st ? x + st : w - 1;
+          const i = (row + x) * 4;
+          const iL = (row + xL) * 4, iR = (row + xR) * 4;
+          const iU = (rowU + x) * 4, iD = (rowD + x) * 4;
+          d[i]     = src[i]     * c0 + nb * (src[iL]     + src[iR]     + src[iU]     + src[iD]);
+          d[i + 1] = src[i + 1] * c0 + nb * (src[iL + 1] + src[iR + 1] + src[iU + 1] + src[iD + 1]);
+          d[i + 2] = src[i + 2] * c0 + nb * (src[iL + 2] + src[iR + 2] + src[iU + 2] + src[iD + 2]);
+        }
+      }
+    }
+  }
+
   function renderToCanvas(targetCanvas, maxEdge, isExport) {
     const p = PRESETS[state.preset];
     const srcW = sourceCanvas.width;
@@ -2165,6 +2219,10 @@
     const imgData = c.getImageData(0, 0, outW, outH);
     const d = imgData.data;
 
+    // v9: Sharpening (선명하게) — 3×3 pixel pass on the drawn image before grading/grain
+    // (so film grain is not amplified); 0 skips entirely (zero cost, output identical to v8)
+    if (state.sharpening !== 0) applySharpeningPixels(d, outW, outH, state.sharpening, Math.max(outW, outH) / 960);
+
     const fadeAmt = state.fade / 100;
     const grainAmt = state.grain / 100;
     const contrast = p.contrast * (1 - fadeAmt * 0.14);
@@ -2184,7 +2242,7 @@
     const rG = p.rGain, gG = p.gGain, bG = p.bGain;
     const isBw = p.bw;
 
-    // ---- User adjustments: Adjust (10) + WB (2). All 0 = pure preset look ----
+    // ---- User adjustments: Adjust (11) + WB (2). All 0 = pure preset look ----
     const aExposure = state.exposure / 50;
     const aClarity = state.clarity / 50;
     const aHighlights = state.highlights / 50;
@@ -2447,6 +2505,7 @@
     const aSa = state.adjSat / 50;
     const aVi = state.vibrance / 50;
     const aCl = state.clarity / 50;
+    const aShp = state.sharpening / 50;
     const aHi = state.highlights / 50;
     const aSh = state.shadows / 50;
     const aWh = state.whites / 50;
@@ -2454,7 +2513,7 @@
     const aWarm = state.adjWarm / 50;
 
     const em = Math.pow(2, aExp * 0.7) * (1 + aBr * 0.32) * (1 + aSh * 0.06) * (1 + aHi * 0.05) * (1 + aWh * 0.03) * (1 + aBk * 0.03);
-    const cm = (1 + aCo * 0.5) * (1 + aCl * 0.18) * (1 - (aSh + aBk) * 0.08) * (1 + (aWh + aHi) * 0.05);
+    const cm = (1 + aCo * 0.5) * (1 + aCl * 0.18) * (1 + aShp * 0.07) * (1 - (aSh + aBk) * 0.08) * (1 + (aWh + aHi) * 0.05);
     const sm = Math.max(0, 1 + aSa + aVi * 0.5);
 
     const contrast = clamp(p.contrast * (1 - f * 0.14) * cm, 0.2, 3).toFixed(3);
@@ -2688,6 +2747,7 @@
     adjust: [
       { key: 'exposure', en: 'Exposure', ko: '노출' },
       { key: 'clarity', en: 'Clarity', ko: '선명도' },
+      { key: 'sharpening', en: 'Sharpening', ko: '선명하게' },
       { key: 'highlights', en: 'Highlights', ko: '하이라이트' },
       { key: 'shadows', en: 'Shadows', ko: '섀도우' },
       { key: 'adjContrast', en: 'Contrast', ko: '대비' },
@@ -3765,7 +3825,7 @@
      Shared controls: presets, sliders, tabs, ratio
      ========================================================= */
   // v8: switching model resets every adjustment to its default —
-  // Adjust 10 + WB 2 → 0, Film 4 → the new preset's defaults (state + localStorage).
+  // Adjust 11 (incl. Sharpening) + WB 2 → 0, Film 4 → the new preset's defaults (state + localStorage).
   // (Stamps and ratio are user preferences and stay untouched.)
   function resetAdjustForPreset(id) {
     const p = PRESETS[id];
@@ -4023,6 +4083,7 @@
     getTab: () => activeTab,
     isCamReady: () => camReady,
     renderToCanvas,
+    applySharpeningPixels,
     presets: PRESETS,
     buildPresetStrip,
     selectPreset,
