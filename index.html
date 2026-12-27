@@ -165,15 +165,93 @@
   }
 
   .era-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    height: 28px;
     font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--amber);
     background: var(--amber-dim);
     border: 1px solid rgba(255, 140, 66, 0.35);
-    padding: 2px 7px;
+    padding: 0 6px 0 8px;
     border-radius: 999px;
     white-space: nowrap;
+    transition: background 0.12s ease, transform 0.08s ease;
+  }
+  .era-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .era-caret {
+    flex-shrink: 0;
+    font-size: 9px;
+    line-height: 1;
+    opacity: 0.95;
+    transform: translateY(1px);
+  }
+
+  /* Tap-to-switch era control in the viewer top bar (shoot + edit) */
+  .era-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .era-picker {
+    position: relative;
+    display: inline-flex;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .era-picker:active .era-badge,
+  .era-picker:focus-within .era-badge {
+    background: rgba(255, 140, 66, 0.3);
+    border-color: rgba(255, 140, 66, 0.7);
+  }
+  .era-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    font-size: 16px; /* keep iOS from zooming on focus */
+    cursor: pointer;
+  }
+  .era-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 26px;
+    height: 28px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 140, 66, 0.28);
+    background: rgba(255, 140, 66, 0.08);
+    color: var(--amber);
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: transform 0.08s ease, background 0.12s ease;
+  }
+  .era-step:active {
+    transform: scale(0.9);
+    background: rgba(255, 140, 66, 0.3);
   }
 
   /* Viewer shell */
@@ -190,8 +268,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 8px 12px;
+    gap: 6px;
+    padding: 6px 10px;
     background: rgba(20, 19, 17, 0.92);
     border-bottom: 1px solid #24221e;
     font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
@@ -202,6 +280,17 @@
     display: inline-flex;
     align-items: center;
     min-width: 0;
+  }
+  .viewer-top-meta > span:first-child { flex: 0 1 auto; }
+  .viewer-top-meta > span:last-child {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 380px) {
+    .viewer-top-meta { padding: 6px 8px; gap: 5px; }
+    .era-step { width: 24px; }
+    .era-badge { font-size: 10.5px; padding: 0 5px 0 7px; }
   }
 
   .rec-dot {
@@ -1036,7 +1125,17 @@
     <!-- 촬영 모드 -->
     <section class="viewer-shell" id="shootView">
       <div class="viewer-top-meta">
-        <span><span class="rec-dot blink" id="recDot"></span><span class="era-badge" id="eraBadge">iPhone 4 · 5MP</span></span>
+        <span>
+          <span class="rec-dot blink" id="recDot"></span>
+          <span class="era-switch" id="eraSwitchShoot">
+            <button type="button" class="era-step" id="eraPrevShoot" aria-label="이전 기종" title="이전 기종">‹</button>
+            <span class="era-picker">
+              <span class="era-badge" id="eraBadge"><span class="era-label">iPhone 4 · 5MP</span><span class="era-caret" aria-hidden="true">▾</span></span>
+              <select class="era-select" id="eraSelectShoot" aria-label="기종 선택 (17종)"></select>
+            </span>
+            <button type="button" class="era-step" id="eraNextShoot" aria-label="다음 기종" title="다음 기종">›</button>
+          </span>
+        </span>
         <span id="liveStatus">STANDBY</span>
       </div>
       <div class="stage-wrap">
@@ -1067,7 +1166,16 @@
     <!-- 편집 모드 -->
     <section class="viewer-shell" id="editView" hidden>
       <div class="viewer-top-meta">
-        <span><span class="era-badge" id="editEra">iPhone 4 · 5MP</span></span>
+        <span>
+          <span class="era-switch" id="eraSwitchEdit">
+            <button type="button" class="era-step" id="eraPrevEdit" aria-label="이전 기종" title="이전 기종">‹</button>
+            <span class="era-picker">
+              <span class="era-badge" id="editEra"><span class="era-label">iPhone 4 · 5MP</span><span class="era-caret" aria-hidden="true">▾</span></span>
+              <select class="era-select" id="eraSelectEdit" aria-label="기종 선택 (17종)"></select>
+            </span>
+            <button type="button" class="era-step" id="eraNextEdit" aria-label="다음 기종" title="다음 기종">›</button>
+          </span>
+        </span>
         <span id="metaDim">DEMO PREVIEW</span>
       </div>
       <div class="canvas-wrap">
@@ -1518,6 +1626,8 @@
     }
   };
 
+  const PRESET_IDS = Object.keys(PRESETS);
+
   // Old 5-preset saved ids -> new ids
   const LEGACY_IDS = { '3gs': 'ip3gs', '4': 'ip4', '5s': 'ip5s', '6': 'ip6', 'bw': 'bw' };
 
@@ -1592,6 +1702,10 @@
   const lxFlash = $('lxFlash');
   const liveStatus = $('liveStatus');
   const eraBadge = $('eraBadge'), editEra = $('editEra');
+  const eraLabels = [eraBadge, editEra].map(b => b && b.querySelector('.era-label')).filter(Boolean);
+  const eraSelects = [['eraSelectShoot', 'eraPrevShoot', 'eraNextShoot'], ['eraSelectEdit', 'eraPrevEdit', 'eraNextEdit']]
+    .map(([selId, prevId, nextId]) => ({ sel: $(selId), prev: $(prevId), next: $(nextId) }))
+    .filter(g => g.sel);
 
   const preview = $('preview');
   const ctx = preview.getContext('2d', { willReadFrequently: true });
@@ -2085,6 +2199,19 @@
     if (cnt) cnt.textContent = String(Object.keys(PRESETS).length);
   }
 
+  function buildEraSelects() {
+    eraSelects.forEach(({ sel }) => {
+      sel.innerHTML = '';
+      PRESET_IDS.forEach(id => {
+        const o = document.createElement('option');
+        o.value = id;
+        o.textContent = PRESETS[id].full;
+        sel.appendChild(o);
+      });
+      sel.value = state.preset;
+    });
+  }
+
   function centerActivePreset(smooth) {
     const btn = presetStrip.querySelector('.preset-btn.active');
     if (!btn) return;
@@ -2096,8 +2223,8 @@
 
   function syncUI(opts) {
     const p = PRESETS[state.preset];
-    eraBadge.textContent = p.label;
-    editEra.textContent = p.label;
+    eraLabels.forEach(el => { el.textContent = p.label; });
+    eraSelects.forEach(({ sel }) => { if (sel.value !== state.preset) sel.value = state.preset; });
     presetDesc.textContent = p.desc;
     specBadge.textContent = p.specBadge;
     specName.textContent = p.full;
@@ -2509,23 +2636,39 @@
   /* =========================================================
      Shared controls: presets, sliders, tabs, ratio
      ========================================================= */
-  $('presetStrip').addEventListener('click', (e) => {
-    const btn = e.target.closest('.preset-btn');
-    if (!btn) return;
-    const id = btn.dataset.preset;
+  function selectPreset(id, opts) {
     const p = PRESETS[id];
-    if (!p) return;
+    if (!p) return false;
     state.preset = id;
     state.grain = p.grain;
     state.leak = p.leak;
     state.vignette = p.vignette;
     state.fade = p.fade;
     lsSet('oldcam_preset', id);
-    lsSet('oldcam_grain', p.grain);
-    lsSet('oldcam_leak', p.leak);
-    lsSet('oldcam_vignette', p.vignette);
-    lsSet('oldcam_fade', p.fade);
-    syncUI({ centerPreset: true, smooth: true });
+    FILM_KEYS.forEach(k => lsSet('oldcam_' + k, state[k]));
+    syncUI({ centerPreset: true, smooth: !(opts && opts.smooth === false) });
+    return true;
+  }
+
+  function stepPreset(dir) {
+    const i = Math.max(0, PRESET_IDS.indexOf(state.preset));
+    const next = PRESET_IDS[(i + (dir < 0 ? -1 : 1) + PRESET_IDS.length) % PRESET_IDS.length];
+    return selectPreset(next);
+  }
+
+  $('presetStrip').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-btn');
+    if (!btn) return;
+    selectPreset(btn.dataset.preset);
+  });
+
+  // Viewer top-bar era selector: native <select> overlay on the badge + ‹ / › steppers
+  eraSelects.forEach(({ sel, prev, next }) => {
+    sel.addEventListener('change', () => {
+      if (sel.value !== state.preset) selectPreset(sel.value);
+    });
+    if (prev) prev.addEventListener('click', () => stepPreset(-1));
+    if (next) next.addEventListener('click', () => stepPreset(1));
   });
 
   FILM_KEYS.forEach(k => {
@@ -2716,6 +2859,7 @@
   }
 
   buildPresetStrip();
+  buildEraSelects();
   syncUI({ centerPreset: true, smooth: false });
   setSubtab('adjust');
   scheduleRender();
@@ -2736,7 +2880,9 @@
     isCamReady: () => camReady,
     renderToCanvas,
     presets: PRESETS,
-    buildPresetStrip
+    buildPresetStrip,
+    selectPreset,
+    stepPreset
   };
 })();
 </script>
