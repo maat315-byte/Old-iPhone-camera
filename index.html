@@ -55,7 +55,7 @@
     position: sticky;
     top: 0;
     z-index: 30;
-    padding: calc(8px + var(--safe-top)) clamp(8px, 2.8vw, 14px) 8px;
+    padding: calc(6px + var(--safe-top)) clamp(8px, 2.8vw, 14px) 6px;
     background: rgba(18, 17, 16, 0.92);
     border-bottom: 1px solid var(--line);
     backdrop-filter: blur(14px);
@@ -158,10 +158,10 @@
     width: 100%;
     max-width: 960px;
     margin: 0 auto;
-    padding: 12px 14px calc(112px + var(--safe-bottom));
+    padding: 8px 12px calc(114px + var(--safe-bottom));
     display: grid;
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 10px;
   }
 
   @media (min-width: 780px) {
@@ -176,7 +176,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
   }
 
   .era-badge {
@@ -274,7 +274,7 @@
     position: relative;
     background: #090808;
     border: 1px solid var(--line);
-    border-radius: 20px;
+    border-radius: 18px;
     overflow: hidden;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
@@ -284,7 +284,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 6px 10px;
+    padding: 5px 10px;
     background: rgba(20, 19, 17, 0.92);
     border-bottom: 1px solid #24221e;
     font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
@@ -320,19 +320,20 @@
   .rec-dot.blink { animation: blink 1.6s ease-in-out infinite; }
   @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
-  /* Live camera stage */
+  /* Live camera stage — the single source of truth for the viewfinder box.
+     The video, grid, corner brackets and both stamps are all pinned to this box. */
   .stage-wrap {
-    display: flex;
-    justify-content: center;
+    display: block;
     background: #0b0a09;
   }
 
   .camera-stage {
-    --ar: 1.3333;
+    --ar: 0.75;
     position: relative;
-    width: min(100%, calc(54svh * var(--ar)));
+    width: min(100%, calc(var(--stage-max-h, 44svh) * var(--ar)));
     aspect-ratio: var(--ar);
     max-width: 100%;
+    margin: 0 auto;
     overflow: hidden;
     background: #0b0a09;
     isolation: isolate;
@@ -340,17 +341,37 @@
     -webkit-user-select: none;
   }
 
+  /* Viewfinder video: exactly the stage box, anchored top-left, 100% x 100%, cover.
+     No translateZ/inset shorthand: iOS WebKit mis-composites a transformed camera layer
+     inside an aspect-ratio box (the preview gets painted smaller and shifted). */
   video#camVideo {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: auto;
+    bottom: auto;
     width: 100%;
     height: 100%;
+    max-width: none;
+    max-height: none;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
     object-fit: cover;
+    object-position: 50% 50%;
     display: block;
     background: #0b0a09;
-    transform: translateZ(0);
+    transform-origin: center center;
+    -webkit-transform-origin: center center;
   }
-  video#camVideo.mirror { transform: scaleX(-1); }
+  video#camVideo.mirror {
+    transform: scaleX(-1);
+    -webkit-transform: scaleX(-1);
+    transform-origin: center center;
+    -webkit-transform-origin: center center;
+  }
 
   .lx {
     position: absolute;
@@ -369,7 +390,7 @@
   .lx-stamp {
     position: absolute;
     inset: auto 5.5% 12% auto;
-    max-width: 84%;
+    max-width: 46%;
     font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
     font-size: clamp(11px, 4.4vw, 22px);
     font-weight: 600;
@@ -381,6 +402,30 @@
     white-space: nowrap;
     text-align: right;
     pointer-events: none;
+  }
+  /* Quartz date-back style date/time stamp — bottom-left, so it never collides with
+     the model stamp on the bottom-right. */
+  .lx-time-stamp {
+    position: absolute;
+    inset: auto auto 12% 5.5%;
+    max-width: 46%;
+    font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
+    font-size: clamp(11px, 4.2vw, 21px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    color: #ff9a46;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72), 0 0 10px rgba(255, 120, 40, 0.35);
+    opacity: 0.92;
+    white-space: nowrap;
+    text-align: left;
+    pointer-events: none;
+  }
+  /* Both stamps on: shrink slightly so the two never touch on narrow viewfinders */
+  .camera-stage.stamps-both .lx-stamp,
+  .camera-stage.stamps-both .lx-time-stamp {
+    font-size: clamp(9px, 3.2vw, 16px);
+    letter-spacing: 0.05em;
   }
 
   .lx-guide .corner {
@@ -457,14 +502,14 @@
     align-items: center;
     justify-content: center;
     background: #0b0a09;
-    min-height: 240px;
-    max-height: 56svh;
+    min-height: 160px;
+    max-height: var(--canvas-max-h, 44svh);
     overflow: hidden;
   }
   canvas#preview {
     display: block;
     max-width: 100%;
-    max-height: 56svh;
+    max-height: var(--canvas-max-h, 44svh);
     width: auto;
     height: auto;
     user-select: none;
@@ -720,75 +765,107 @@
     color: var(--amber);
   }
 
-  .slider-list {
+  /* Quick bar under the viewfinder: always-visible stamp toggles + frame ratio */
+  .quick-bar {
     display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding-top: 8px;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
   }
-  .slider-item {
+  .toggle-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+  }
+  .toggle-chip:active { transform: scale(0.96); }
+  .toggle-chip .chip-led {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #5d5850;
+    flex-shrink: 0;
+    transition: background 0.14s ease, box-shadow 0.14s ease;
+  }
+  .toggle-chip[aria-pressed="true"] {
+    border-color: var(--amber);
+    background: var(--amber-dim);
+    color: var(--amber);
+  }
+  .toggle-chip[aria-pressed="true"] .chip-led {
+    background: var(--amber);
+    box-shadow: 0 0 6px rgba(255, 140, 66, 0.8);
+  }
+  .ratio-mini {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
-  .slider-head {
+  .ratio-mini .seg-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 30px;
+    height: 30px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .ratio-mini .seg-btn.active {
+    background: var(--amber-dim);
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1px rgba(255, 140, 66, 0.55);
+  }
+
+  /* Compact detail-adjust panel: tabs -> horizontal item chips -> ONE slider */
+  .adjust-panel {
+    padding: 6px 10px 8px;
+  }
+  .adj-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 13px;
+    gap: 6px;
   }
-  .slider-head label {
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .slider-head .ko {
-    color: var(--muted);
-    font-weight: 500;
-    font-size: 11px;
-    margin-left: 3px;
-  }
-  .val-pill {
-    min-width: 56px;
-    height: 30px;
-    padding: 0 12px;
-    border-radius: 999px;
-    border: 1px solid #3a3936;
-    background: #232220;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 14px;
-    font-style: italic;
-    font-weight: 600;
-    color: #e9e5dd;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-  }
-  .val-pill.nonzero {
-    border-color: rgba(255, 140, 66, 0.7);
-    color: var(--amber);
-  }
-
   .subtabs {
     display: flex;
     gap: 2px;
-    margin-bottom: 8px;
-    border-bottom: 1px solid var(--line);
+    margin-bottom: 0;
+    border-bottom: none;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
   .subtabs::-webkit-scrollbar { display: none; }
   .subtab {
-    flex: 1 0 auto;
-    min-height: 44px;
-    padding: 0 12px;
+    flex: 0 0 auto;
+    min-height: 30px;
+    padding: 0 9px;
     border: none;
     border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--muted);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -799,84 +876,125 @@
     color: var(--ink);
     border-bottom-color: var(--amber);
   }
-
-  .reset-btn {
-    width: 100%;
-    min-height: 52px;
-    margin-top: 20px;
-    border-radius: 14px;
-    border: 1px solid #363532;
-    background: #232220;
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: transform 0.08s ease, background 0.15s ease;
+  .adj-head-actions {
+    display: flex;
+    gap: 4px;
+    flex: 0 0 auto;
   }
-  .reset-btn:active { transform: scale(0.985); background: #2c2a27; }
-
-  .stamp-row {
+  .mini-btn {
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .mini-btn:active { transform: scale(0.96); color: var(--ink); }
+  .chip-bar {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin: 4px -10px 0;
+    padding: 2px 10px 4px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .chip-bar::-webkit-scrollbar { display: none; }
+  .adj-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease, transform 0.08s ease;
+  }
+  .adj-chip:active { transform: scale(0.96); }
+  .adj-chip.active {
+    border-color: var(--amber);
+    background: var(--amber-dim);
+    color: var(--amber);
+  }
+  .adj-chip-val {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(255, 140, 66, 0.22);
+    color: var(--amber);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .adj-chip-val[hidden] { display: none !important; }
+  .adj-slider-row {
+    padding-top: 2px;
+  }
+  .slider-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 4px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
+    gap: 8px;
+    font-size: 12.5px;
   }
-  .stamp-text {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .stamp-text .stamp-title {
-    font-size: 13px;
+  .slider-head label {
     font-weight: 600;
     color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .stamp-text .stamp-desc {
-    font-size: 11px;
-    line-height: 1.4;
+  .slider-head .ko {
     color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    margin-left: 4px;
   }
-  .switch {
-    position: relative;
-    flex: 0 0 auto;
-    width: 48px;
-    height: 28px;
-    padding: 0;
+  .val-pill {
+    min-width: 46px;
+    height: 24px;
+    padding: 0 10px;
     border-radius: 999px;
     border: 1px solid #3a3936;
     background: #232220;
-    cursor: pointer;
-    transition: background 0.16s ease, border-color 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12.5px;
+    font-style: italic;
+    font-weight: 600;
+    color: #e9e5dd;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    flex: 0 0 auto;
   }
-  .switch::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: #8e887d;
-    transition: transform 0.16s ease, background 0.16s ease;
-  }
-  .switch[aria-checked="true"] {
-    background: var(--amber-dim);
-    border-color: var(--amber);
-  }
-  .switch[aria-checked="true"]::after {
-    transform: translateX(20px);
-    background: var(--amber);
+  .val-pill.nonzero {
+    border-color: rgba(255, 140, 66, 0.7);
+    color: var(--amber);
   }
 
   input[type="range"] {
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
-    height: 34px;
+    height: 30px;
     background: transparent;
     cursor: pointer;
     margin: 0;
@@ -889,12 +1007,12 @@
   input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: #ffffff;
     border: none;
-    margin-top: -11px;
+    margin-top: -10px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
   }
   input[type="range"]::-moz-range-track {
@@ -1234,6 +1352,7 @@
           <div class="lx lx-grain" id="lxGrain"></div>
           <div class="lx lx-vignette" id="lxVignette"></div>
           <div class="lx-stamp" id="lxStamp" aria-hidden="true" hidden></div>
+          <div class="lx-time-stamp" id="lxTimeStamp" aria-hidden="true" hidden></div>
           <div class="lx lx-guide" aria-hidden="true">
             <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
             <i class="third v1"></i><i class="third v2"></i><i class="third h1"></i><i class="third h2"></i>
@@ -1286,16 +1405,47 @@
       <input class="hidden-input" id="filePick" type="file" accept="image/*" />
     </section>
 
-    <p class="hint-line" id="hintShoot">
-      실시간 뷰파인더 위에 지금 고른 기종(2007~2019 아이폰 17종)의 필터·그레인·누광·비네트가 그대로 겹쳐 보여요. 셔터를 누르면 실제 해상도로 현상돼요.
-    </p>
-    <p class="hint-line" id="hintEdit" hidden>
-      사진을 고르면 선택한 기종 느낌으로 현상돼요. 아래 <strong>Adjust · WB · Film</strong> 탭에서 노출·대비·화이트밸런스·필름 효과를 조절하고, <strong>앨범 저장</strong>을 누르면 공유 시트에서 이미지 저장을 고를 수 있어요.
-    </p>
+    <!-- 스탬프 · 비율 퀵 바 (뷰파인더 바로 아래, 항상 보임) -->
+    <div class="quick-bar" id="quickBar">
+      <button type="button" class="toggle-chip" id="modelStampChip" aria-pressed="false" title="기종 스탬프 — 우측 하단에 기종 이름">
+        <span class="chip-led" aria-hidden="true"></span>기종
+      </button>
+      <button type="button" class="toggle-chip" id="timeStampChip" aria-pressed="false" title="날짜·시간 스탬프 — 좌측 하단에 빈티지 쿼츠 날짜">
+        <span class="chip-led" aria-hidden="true"></span>날짜·시간
+      </button>
+      <div class="ratio-mini" id="ratioRow" role="group" aria-label="프레임 비율">
+        <button type="button" class="seg-btn active" data-ratio="orig" title="원본 비율">원본</button>
+        <button type="button" class="seg-btn" data-ratio="4:3" title="4:3 구아이폰">4:3</button>
+        <button type="button" class="seg-btn" data-ratio="1:1" title="1:1 인스타">1:1</button>
+      </div>
+    </div>
+
+    <!-- 세부 조정: 탭 → 가로 항목 칩 바 → 선택 항목 슬라이더 1개 -->
+    <section class="panel adjust-panel" id="adjustPanel">
+      <div class="adj-head">
+        <div class="subtabs" role="tablist" aria-label="보정 종류">
+          <button type="button" class="subtab active" id="subAdjust" data-sub="adjust" role="tab" aria-selected="true">Adjust</button>
+          <button type="button" class="subtab" id="subWb" data-sub="wb" role="tab" aria-selected="false">WB</button>
+          <button type="button" class="subtab" id="subFilm" data-sub="film" role="tab" aria-selected="false">Film</button>
+        </div>
+        <div class="adj-head-actions">
+          <button type="button" class="mini-btn" id="adjResetOne" title="지금 고른 항목만 기본값으로">항목 초기화</button>
+          <button type="button" class="mini-btn" id="adjResetAll" title="이 탭의 모든 항목을 기본값으로">전체 초기화</button>
+        </div>
+      </div>
+      <div class="chip-bar" id="adjChipBar" role="tablist" aria-label="조정 항목"></div>
+      <div class="adj-slider-row">
+        <div class="slider-head">
+          <label id="adjLabel" for="adjSlider">Exposure<span class="ko">노출</span></label>
+          <span class="val-pill" id="adjVal">0</span>
+        </div>
+        <input id="adjSlider" type="range" min="-50" max="50" step="1" value="0" aria-labelledby="adjLabel" />
+      </div>
+    </section>
   </div>
 
   <div class="right-col">
-    <section class="panel">
+    <section class="panel" id="presetPanel">
       <div class="panel-title">
         <span>기종 프리셋<span class="preset-count" id="presetCount">17</span></span>
         <span id="presetDesc" style="color:var(--ink);font-size:12px;text-align:right;">노란빛 빈티지·거친 그레인</span>
@@ -1307,156 +1457,12 @@
       <div class="preset-strip" id="presetStrip" role="listbox" aria-label="기종 프리셋 (2007~2019 아이폰)"></div>
     </section>
 
-    <section class="panel">
-      <div class="panel-title">
-        <span>세부 조정</span>
-        <span style="font-size:11px;color:var(--muted);">Adjust · WB · Film</span>
-      </div>
-      <div class="subtabs" role="tablist" aria-label="보정 종류">
-        <button type="button" class="subtab active" id="subAdjust" data-sub="adjust" role="tab" aria-selected="true">Adjust</button>
-        <button type="button" class="subtab" id="subWb" data-sub="wb" role="tab" aria-selected="false">WB</button>
-        <button type="button" class="subtab" id="subFilm" data-sub="film" role="tab" aria-selected="false">Film</button>
-      </div>
-      <div class="slider-list" id="paneAdjust" role="tabpanel" aria-labelledby="subAdjust">
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="exposure">Exposure<span class="ko">노출</span></label>
-            <span class="val-pill" id="exposureVal">0</span>
-          </div>
-          <input id="exposure" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="clarity">Clarity<span class="ko">선명도</span></label>
-            <span class="val-pill" id="clarityVal">0</span>
-          </div>
-          <input id="clarity" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="highlights">Highlights<span class="ko">하이라이트</span></label>
-            <span class="val-pill" id="highlightsVal">0</span>
-          </div>
-          <input id="highlights" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="shadows">Shadows<span class="ko">섀도우</span></label>
-            <span class="val-pill" id="shadowsVal">0</span>
-          </div>
-          <input id="shadows" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="adjContrast">Contrast<span class="ko">대비</span></label>
-            <span class="val-pill" id="adjContrastVal">0</span>
-          </div>
-          <input id="adjContrast" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="adjBright">Brightness<span class="ko">밝기</span></label>
-            <span class="val-pill" id="adjBrightVal">0</span>
-          </div>
-          <input id="adjBright" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="whites">Whites<span class="ko">화이트</span></label>
-            <span class="val-pill" id="whitesVal">0</span>
-          </div>
-          <input id="whites" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="blacks">Blacks<span class="ko">블랙</span></label>
-            <span class="val-pill" id="blacksVal">0</span>
-          </div>
-          <input id="blacks" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="adjSat">Saturation<span class="ko">채도</span></label>
-            <span class="val-pill" id="adjSatVal">0</span>
-          </div>
-          <input id="adjSat" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="vibrance">Vibrance<span class="ko">생동감</span></label>
-            <span class="val-pill" id="vibranceVal">0</span>
-          </div>
-          <input id="vibrance" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <button type="button" class="reset-btn" id="resetAdjust">Reset adjustments</button>
-      </div>
-      <div class="slider-list" id="paneWb" role="tabpanel" aria-labelledby="subWb" hidden>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="adjWarm">Warmth<span class="ko">차갑게 ↔ 따뜻하게</span></label>
-            <span class="val-pill" id="adjWarmVal">0</span>
-          </div>
-          <input id="adjWarm" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="adjTint">Tint<span class="ko">그린 ↔ 마젠타</span></label>
-            <span class="val-pill" id="adjTintVal">0</span>
-          </div>
-          <input id="adjTint" type="range" min="-50" max="50" step="1" value="0" />
-        </div>
-        <button type="button" class="reset-btn" id="resetWb">Reset WB</button>
-      </div>
-      <div class="slider-list" id="paneFilm" role="tabpanel" aria-labelledby="subFilm" hidden>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="grain">필름 그레인</label>
-            <span class="val-pill" id="grainVal">42</span>
-          </div>
-          <input id="grain" type="range" min="0" max="100" step="1" value="42" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="leak">빛 번짐 (누광)</label>
-            <span class="val-pill" id="leakVal">24</span>
-          </div>
-          <input id="leak" type="range" min="0" max="100" step="1" value="24" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="vignette">비네트 (가장자리 어둡게)</label>
-            <span class="val-pill" id="vignetteVal">38</span>
-          </div>
-          <input id="vignette" type="range" min="0" max="100" step="1" value="38" />
-        </div>
-        <div class="slider-item">
-          <div class="slider-head">
-            <label for="fade">따뜻함 · 페이드</label>
-            <span class="val-pill" id="fadeVal">32</span>
-          </div>
-          <input id="fade" type="range" min="0" max="100" step="1" value="32" />
-        </div>
-        <button type="button" class="reset-btn" id="resetFilm">Reset film (기종 기본값)</button>
-        <div class="stamp-row">
-          <span class="stamp-text">
-            <span class="stamp-title" id="stampLabel">기종 스탬프</span>
-            <span class="stamp-desc">사진 우측 하단에 기종 이름을 새겨요 (날짜 없음)</span>
-          </span>
-          <button type="button" class="switch" id="modelStampToggle" role="switch" aria-checked="false" aria-labelledby="stampLabel" aria-label="기종 스탬프"></button>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-title" style="margin-bottom:8px;">
-        <span>프레임 비율</span>
-      </div>
-      <div class="seg-row" id="ratioRow">
-        <button type="button" class="seg-btn active" data-ratio="orig">원본</button>
-        <button type="button" class="seg-btn" data-ratio="4:3">4:3 구아이폰</button>
-        <button type="button" class="seg-btn" data-ratio="1:1">1:1 인스타</button>
-      </div>
-    </section>
+    <p class="hint-line" id="hintShoot">
+      실시간 뷰파인더 위에 지금 고른 기종(2007~2019 아이폰 17종)의 필터·그레인·누광·비네트가 그대로 겹쳐 보여요. 셔터를 누르면 실제 해상도로 현상돼요.
+    </p>
+    <p class="hint-line" id="hintEdit" hidden>
+      사진을 고르면 선택한 기종 느낌으로 현상돼요. 뷰파인더 아래 <strong>Adjust · WB · Film</strong> 탭과 가로 항목 칩에서 항목을 고르고 슬라이더로 조절한 뒤, <strong>앨범 저장</strong>을 누르면 공유 시트에서 이미지 저장을 고를 수 있어요.
+    </p>
   </div>
 </main>
 
@@ -1790,6 +1796,7 @@
     adjTint: adjVal('adjTint'),
     ratio: lsGet('oldcam_ratio', 'orig'),
     modelStamp: lsGet('oldcam_model_stamp', '0') === '1',
+    timeStamp: lsGet('oldcam_time_stamp', '0') === '1',
     showOrig: false,
     leakSeed: 1,
     hasUserPhoto: false
@@ -1798,6 +1805,7 @@
   if (!PRESETS[state.preset]) state.preset = DEFAULT_PRESET;
   if (!['orig', '4:3', '1:1'].includes(state.ratio)) state.ratio = 'orig';
   if (lsGet('oldcam_model_stamp', null) === null) lsSet('oldcam_model_stamp', '0');
+  if (lsGet('oldcam_time_stamp', null) === null) lsSet('oldcam_time_stamp', '0');
   FILM_KEYS.forEach(k => { if (!Number.isFinite(state[k])) state[k] = PRESETS[state.preset][k]; });
 
   // DOM refs
@@ -1814,8 +1822,12 @@
   const camFallback = $('camFallback');
   const fbTitle = $('fbTitle'), fbMsg = $('fbMsg');
   const lxTint = $('lxTint'), lxLeak = $('lxLeak'), lxGrain = $('lxGrain'), lxVignette = $('lxVignette');
-  const lxStamp = $('lxStamp');
-  const modelStampToggle = $('modelStampToggle');
+  const lxStamp = $('lxStamp'), lxTimeStamp = $('lxTimeStamp');
+  const modelStampChip = $('modelStampChip'), timeStampChip = $('timeStampChip');
+  const topbarEl = document.querySelector('.topbar');
+  const appEl = document.querySelector('.app');
+  const quickBar = $('quickBar'), adjustPanel = $('adjustPanel');
+  const adjChipBar = $('adjChipBar'), adjSlider = $('adjSlider'), adjLabel = $('adjLabel'), adjValEl = $('adjVal');
   const lxFlash = $('lxFlash');
   const liveStatus = $('liveStatus');
   const eraBadge = $('eraBadge'), editEra = $('editEra');
@@ -2170,14 +2182,18 @@
       c.fillRect(0, 0, outW, outH);
     }
 
-    if (state.modelStamp) drawModelStamp(c, outW, outH);
+    // Stamps (never drawn in the original-view overlay; always in an export).
+    // Model name sits bottom-right, date·time bottom-left, so both can be ON without colliding.
+    const bothStamps = state.modelStamp && state.timeStamp;
+    if (state.modelStamp) drawModelStamp(c, outW, outH, bothStamps ? 0.44 : 0.62);
+    if (state.timeStamp) drawTimeStamp(c, outW, outH, bothStamps ? 0.44 : 0.62);
 
     return { outW, outH };
   }
 
   // Vintage film / quartz-date-back style model imprint, bottom-right.
   // Only the model name — never a date. Skipped in the original (원본 보기) view.
-  function drawModelStamp(c, outW, outH) {
+  function drawModelStamp(c, outW, outH, maxWFactor) {
     const p = PRESETS[state.preset];
     const text = p.stamp || p.label;
     const base = Math.min(outW, outH);
@@ -2189,7 +2205,7 @@
     c.textBaseline = 'alphabetic';
     c.font = `600 ${fs}px ${family}`;
     try { c.letterSpacing = `${(fs * 0.08).toFixed(1)}px`; } catch {}
-    const maxW = outW * 0.62;
+    const maxW = outW * (maxWFactor || 0.62);
     const tw = c.measureText(text).width;
     if (tw > maxW) {
       fs = Math.max(9, Math.floor(fs * maxW / tw));
@@ -2201,6 +2217,39 @@
     c.shadowBlur = Math.max(2, fs * 0.22);
     c.shadowOffsetY = Math.max(1, fs * 0.06);
     c.fillText(text, outW - pad, outH - pad);
+    c.restore();
+  }
+
+  // Quartz date-back imprint, bottom-left (mirror of the model stamp): '26 12 27 12:08
+  function formatTimeStamp(d) {
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const dt = d || new Date();
+    return `'${String(dt.getFullYear()).slice(-2)} ${pad2(dt.getMonth() + 1)} ${pad2(dt.getDate())} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
+  }
+
+  function drawTimeStamp(c, outW, outH, maxWFactor) {
+    const text = formatTimeStamp(new Date());
+    const base = Math.min(outW, outH);
+    const pad = Math.max(10, Math.round(base * 0.05));
+    let fs = Math.max(10, Math.round(Math.min(outH * 0.048, outW * 0.054)));
+    const family = 'ui-monospace, "SF Mono", Menlo, "Courier New", monospace';
+    c.save();
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.font = `700 ${fs}px ${family}`;
+    try { c.letterSpacing = `${(fs * 0.06).toFixed(1)}px`; } catch {}
+    const maxW = outW * (maxWFactor || 0.62);
+    const tw = c.measureText(text).width;
+    if (tw > maxW) {
+      fs = Math.max(9, Math.floor(fs * maxW / tw));
+      c.font = `700 ${fs}px ${family}`;
+      try { c.letterSpacing = `${(fs * 0.06).toFixed(1)}px`; } catch {}
+    }
+    c.fillStyle = 'rgba(255, 154, 70, 0.92)';
+    c.shadowColor = 'rgba(0, 0, 0, 0.66)';
+    c.shadowBlur = Math.max(2, fs * 0.24);
+    c.shadowOffsetY = Math.max(1, fs * 0.06);
+    c.fillText(text, pad, outH - pad);
     c.restore();
   }
 
@@ -2307,26 +2356,304 @@
     const va = (state.vignette / 100) * 0.72;
     lxVignette.style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(10,8,6,${va.toFixed(3)}) 100%)`;
 
-    // Model stamp (bottom-right of the live viewfinder); hidden while the camera is offline
-    const stampOn = state.modelStamp && !camFailed && !state.showOrig;
+    // Stamps on the live viewfinder: 기종 at bottom-right, 날짜·시간 at bottom-left.
+    // Both hide while the camera is offline and while 원본 보기 is held.
+    const liveOn = !camFailed && !state.showOrig;
+    const stampOn = state.modelStamp && liveOn;
+    const timeOn = state.timeStamp && liveOn;
     lxStamp.hidden = !stampOn;
     if (stampOn) lxStamp.textContent = p.stamp;
+    lxTimeStamp.hidden = !timeOn;
+    if (timeOn) lxTimeStamp.textContent = formatTimeStamp(new Date());
+    camStage.classList.toggle('stamps-both', stampOn && timeOn);
 
   }
 
+  /* =========================================================
+     Viewfinder geometry
+     Stage (--ar), <video>, grid, brackets and stamps all share ONE box.
+     ========================================================= */
+  const STREAM_AR_KEY = 'oldcam_stream_ar';
+  let stageSize = { w: 0, h: 0 };
+  let kickTimers = [];
+  let kickRaf = 0;
+  let camGen = 0;
+
+  // 'orig' = the camera stream ratio when it is known; otherwise the last stream ratio
+  // this device produced; otherwise portrait 3:4 (iPhone camera streams are portrait 3:4).
+  // Knowing it up front keeps the frame from resizing at the very moment the stream attaches.
+  function streamRatio() {
+    if (camVideo.videoWidth > 0 && camVideo.videoHeight > 0) return camVideo.videoWidth / camVideo.videoHeight;
+    const saved = Number(lsGet(STREAM_AR_KEY, '0'));
+    return (saved >= 0.25 && saved <= 4) ? saved : 3 / 4;
+  }
+
+  function stageAr() {
+    if (state.ratio === '1:1') return 1;
+    if (state.ratio === '4:3') return 4 / 3;
+    return streamRatio();
+  }
+
+  function clearVideoNudge() {
+    kickTimers.forEach(t => clearTimeout(t));
+    kickTimers = [];
+    if (kickRaf) { cancelAnimationFrame(kickRaf); kickRaf = 0; }
+    camVideo.style.width = '';
+    camVideo.style.height = '';
+    camVideo.style.left = '';
+    camVideo.style.top = '';
+  }
+
+  // WebKit (iOS 17.x–27) can keep painting a getUserMedia preview at a stale, smaller layer size
+  // (pushed to the bottom-right / shrunk) after the <video> resizes around the first rotated
+  // frame — WebKit bugs 259364, 329624, 330932, 324841. A fresh explicit size update makes the
+  // camera layer swap its bounds and fill the element again. Enlarging the element by 1px for
+  // one frame and restoring it sends that update; .camera-stage clips the 1px overflow.
+  function nudgeVideoBox() {
+    if (!camVideo.srcObject || !camReady) return;
+    const r = camStage.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    if (kickRaf) { cancelAnimationFrame(kickRaf); kickRaf = 0; }
+    camVideo.style.left = '0px';
+    camVideo.style.top = '0px';
+    camVideo.style.width = (Math.round((r.width + 1) * 100) / 100) + 'px';
+    camVideo.style.height = (Math.round((r.height + 1) * 100) / 100) + 'px';
+    void camVideo.offsetWidth;
+    kickRaf = requestAnimationFrame(() => {
+      kickRaf = requestAnimationFrame(() => {
+        kickRaf = 0;
+        camVideo.style.width = '';
+        camVideo.style.height = '';
+        camVideo.style.left = '';
+        camVideo.style.top = '';
+      });
+    });
+  }
+
+  function kickVideoLayer(reason) {
+    if (!camReady || !stream) return;
+    clearVideoNudge();
+    camStage.dataset.kick = reason || '';
+    [0, 140, 360, 760, 1300].forEach((ms, i) => {
+      if (i === 0) nudgeVideoBox();
+      else kickTimers.push(setTimeout(nudgeVideoBox, ms));
+    });
+  }
+
+  // Re-kick when the first rotated frames actually arrive (requestVideoFrameCallback).
+  function armFrameKicks(gen) {
+    if (typeof camVideo.requestVideoFrameCallback !== 'function') return;
+    let n = 0;
+    const step = () => {
+      if (gen !== camGen || !camReady || !camVideo.srcObject) return;
+      n += 1;
+      if (n === 2 || n === 6 || n === 12) kickVideoLayer('frame-' + n);
+      if (n < 12) { try { camVideo.requestVideoFrameCallback(step); } catch {} }
+    };
+    try { camVideo.requestVideoFrameCallback(step); } catch {}
+  }
+
+  function syncStageSize(reason) {
+    const r = camStage.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    const changed = Math.abs(r.width - stageSize.w) > 0.05 || Math.abs(r.height - stageSize.h) > 0.05;
+    stageSize = { w: r.width, h: r.height };
+    if (changed && camReady) kickVideoLayer(reason || 'stage-resize');
+  }
+
   function updateStageRatio() {
-    let ar = 4 / 3;
-    if (state.ratio === '1:1') ar = 1;
-    else if (state.ratio === '4:3') ar = 4 / 3;
-    else if (camVideo.videoWidth > 0 && camVideo.videoHeight > 0) ar = camVideo.videoWidth / camVideo.videoHeight;
+    const ar = stageAr();
     camStage.style.setProperty('--ar', ar.toFixed(4));
     camStage.dataset.ar = ar.toFixed(4);
+    if (camVideo.videoWidth > 0 && camVideo.videoHeight > 0) {
+      lsSet(STREAM_AR_KEY, (camVideo.videoWidth / camVideo.videoHeight).toFixed(4));
+    }
+    syncStageSize('stage-ratio');
+  }
+
+  // Fit the viewfinder (or edit preview) into whatever vertical space is left between the
+  // top bar and the fixed bottom bar, so [header + viewer + stamp chips + adjust chips +
+  // one slider + shutter/save bar] all fit a 390×844 screen without scrolling.
+  function fitViewerSize() {
+    const vv = window.visualViewport;
+    const vh = (vv && vv.height) ? vv.height : window.innerHeight;
+    const topH = topbarEl ? topbarEl.getBoundingClientRect().height : 0;
+    const padTop = appEl ? (parseFloat(getComputedStyle(appEl).paddingTop) || 0) : 0;
+    const isShoot = activeTab === 'shoot';
+    const shell = isShoot ? shootView : editView;
+    const meta = shell ? shell.querySelector('.viewer-top-meta') : null;
+    const metaH = meta ? meta.getBoundingClientRect().height : 0;
+    const actions = isShoot ? null : editView.querySelector('.viewer-actions');
+    const actionsH = actions ? actions.getBoundingClientRect().height + 8 : 0;
+    const qbH = quickBar ? quickBar.getBoundingClientRect().height : 0;
+    const apH = adjustPanel ? adjustPanel.getBoundingClientRect().height : 0;
+    const bar = isShoot ? shootBar : editBar;
+    const barH = (bar && !bar.hidden) ? bar.getBoundingClientRect().height : 0;
+    const gaps = 8 * 2 + 8;
+    let avail = Math.floor(vh - barH - topH - padTop - metaH - actionsH - qbH - apH - gaps - 2 - 4);
+    avail = clamp(avail, 140, Math.floor(vh * 0.72));
+    document.documentElement.style.setProperty('--stage-max-h', avail + 'px');
+    document.documentElement.style.setProperty('--canvas-max-h', avail + 'px');
+    return avail;
   }
 
   /* =========================================================
      UI sync
      ========================================================= */
   function signed(v) { return v > 0 ? '+' + v : String(v); }
+
+  /* =========================================================
+     Detail adjust: tabs (Adjust/WB/Film) → horizontal item chips → ONE slider
+     ========================================================= */
+  const ADJ_GROUPS = {
+    adjust: [
+      { key: 'exposure', en: 'Exposure', ko: '노출' },
+      { key: 'clarity', en: 'Clarity', ko: '선명도' },
+      { key: 'highlights', en: 'Highlights', ko: '하이라이트' },
+      { key: 'shadows', en: 'Shadows', ko: '섀도우' },
+      { key: 'adjContrast', en: 'Contrast', ko: '대비' },
+      { key: 'adjBright', en: 'Brightness', ko: '밝기' },
+      { key: 'whites', en: 'Whites', ko: '화이트' },
+      { key: 'blacks', en: 'Blacks', ko: '블랙' },
+      { key: 'adjSat', en: 'Saturation', ko: '채도' },
+      { key: 'vibrance', en: 'Vibrance', ko: '생동감' }
+    ],
+    wb: [
+      { key: 'adjWarm', en: 'Warmth', ko: '차갑게 ↔ 따뜻하게' },
+      { key: 'adjTint', en: 'Tint', ko: '그린 ↔ 마젠타' }
+    ],
+    film: [
+      { key: 'grain', en: '그레인', ko: '필름 grain', min: 0, max: 100 },
+      { key: 'leak', en: '누광', ko: '빛 번짐', min: 0, max: 100 },
+      { key: 'vignette', en: '비네트', ko: '가장자리 어둡게', min: 0, max: 100 },
+      { key: 'fade', en: '페이드', ko: '따뜻함 · 페이드', min: 0, max: 100 }
+    ]
+  };
+  const ADJ_GROUP_NAMES = Object.keys(ADJ_GROUPS);
+  let activeGroup = 'adjust';
+  const groupKey = { adjust: 'exposure', wb: 'adjWarm', film: 'grain' };
+
+  function itemOfKey(key) {
+    for (const g of ADJ_GROUP_NAMES) {
+      const it = ADJ_GROUPS[g].find(i => i.key === key);
+      if (it) return it;
+    }
+    return null;
+  }
+  function defaultOfKey(key) {
+    return FILM_KEYS.includes(key) ? Number(PRESETS[state.preset][key]) : 0;
+  }
+  function isKeyChanged(key) {
+    const v = Number(state[key]);
+    if (FILM_KEYS.includes(key)) return Math.round(v) !== Math.round(defaultOfKey(key));
+    return v !== 0;
+  }
+  function fmtVal(key, v) {
+    if (FILM_KEYS.includes(key)) return String(Math.round(v));
+    return signed(v);
+  }
+
+  function buildAdjChips() {
+    if (!adjChipBar) return;
+    adjChipBar.innerHTML = '';
+    ADJ_GROUPS[activeGroup].forEach(it => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'adj-chip';
+      b.dataset.key = it.key;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-label', `${it.en} ${it.ko}`);
+      const lab = document.createElement('span');
+      lab.className = 'adj-chip-label';
+      lab.textContent = it.en;
+      const badge = document.createElement('span');
+      badge.className = 'adj-chip-val';
+      badge.hidden = true;
+      b.append(lab, badge);
+      adjChipBar.appendChild(b);
+    });
+  }
+
+  function syncAdjUI() {
+    if (!adjChipBar) return;
+    if (adjChipBar.children.length === 0) buildAdjChips();
+    const items = ADJ_GROUPS[activeGroup];
+    const curKey = items.some(i => i.key === groupKey[activeGroup]) ? groupKey[activeGroup] : items[0].key;
+    groupKey[activeGroup] = curKey;
+    adjChipBar.querySelectorAll('.adj-chip').forEach(btn => {
+      const k = btn.dataset.key;
+      const on = k === curKey;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', String(on));
+      const changed = isKeyChanged(k);
+      btn.classList.toggle('changed', changed);
+      const badge = btn.querySelector('.adj-chip-val');
+      if (changed) { badge.textContent = fmtVal(k, Number(state[k])); badge.hidden = false; }
+      else { badge.textContent = ''; badge.hidden = true; }
+    });
+    const it = items.find(i => i.key === curKey) || items[0];
+    const isFilm = FILM_KEYS.includes(it.key);
+    adjLabel.innerHTML = `${it.en}<span class="ko">${it.ko}</span>`;
+    adjSlider.min = String(isFilm ? 0 : -50);
+    adjSlider.max = String(isFilm ? 100 : 50);
+    adjSlider.step = '1';
+    adjSlider.value = String(state[it.key]);
+    adjValEl.textContent = fmtVal(it.key, Number(state[it.key]));
+    adjValEl.classList.toggle('nonzero', isKeyChanged(it.key));
+    const activeBtn = adjChipBar.querySelector('.adj-chip.active');
+    if (activeBtn) {
+      if (activeBtn.offsetLeft < adjChipBar.scrollLeft ||
+          activeBtn.offsetLeft + activeBtn.offsetWidth > adjChipBar.scrollLeft + adjChipBar.clientWidth) {
+        const left = Math.max(0, activeBtn.offsetLeft - (adjChipBar.clientWidth - activeBtn.offsetWidth) / 2);
+        try { adjChipBar.scrollTo({ left, behavior: 'smooth' }); } catch { adjChipBar.scrollLeft = left; }
+      }
+    }
+  }
+
+  function changeAdjKey(key) {
+    if (!ADJ_GROUPS[activeGroup].some(i => i.key === key)) return;
+    groupKey[activeGroup] = key;
+    syncAdjUI();
+  }
+
+  function setKeyValue(key, value) {
+    const it = itemOfKey(key);
+    if (!it) return;
+    const v = clamp(Math.round(Number(value) || 0), FILM_KEYS.includes(key) ? 0 : -50, FILM_KEYS.includes(key) ? 100 : 50);
+    state[key] = v;
+    syncAdjUI();
+    refreshAfterChange();
+  }
+
+  function resetCurrentItem() {
+    const key = groupKey[activeGroup];
+    const it = itemOfKey(key);
+    if (!it) return;
+    if (FILM_KEYS.includes(key)) {
+      state[key] = PRESETS[state.preset][key];
+      lsSet('oldcam_' + key, state[key]);
+    } else {
+      state[key] = 0;
+      lsSet(ADJ_LS[key], 0);
+    }
+    syncAdjUI();
+    refreshAfterChange();
+    showToast(`${it.en} 초기화`);
+  }
+
+  function resetCurrentGroup() {
+    if (activeGroup === 'film') {
+      const p = PRESETS[state.preset];
+      FILM_KEYS.forEach(k => { state[k] = p[k]; lsSet('oldcam_' + k, state[k]); });
+      showToast('필름 효과를 기종 기본값으로 되돌렸어요');
+    } else {
+      const keys = ADJ_GROUPS[activeGroup].map(i => i.key);
+      keys.forEach(k => { state[k] = 0; lsSet(ADJ_LS[k], 0); });
+      showToast(activeGroup === 'wb' ? '화이트 밸런스를 초기화했어요' : 'Adjust 보정을 모두 초기화했어요');
+    }
+    syncAdjUI();
+    refreshAfterChange();
+  }
 
   function buildPresetStrip() {
     presetStrip.innerHTML = '';
@@ -2388,26 +2715,14 @@
       btn.setAttribute('aria-selected', String(on));
     });
 
-    FILM_KEYS.forEach(k => {
-      $(k).value = state[k];
-      $(k + 'Val').textContent = state[k];
-      $(k + 'Val').classList.toggle('nonzero', Number(state[k]) !== Number(p[k]));
-    });
-
-    ALL_ADJ_KEYS.forEach(k => {
-      const el = $(k);
-      if (!el) return;
-      el.value = state[k];
-      const valEl = $(k + 'Val');
-      valEl.textContent = signed(state[k]);
-      valEl.classList.toggle('nonzero', state[k] !== 0);
-    });
-
     document.querySelectorAll('#ratioRow .seg-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.ratio === state.ratio);
     });
 
-    if (modelStampToggle) modelStampToggle.setAttribute('aria-checked', String(state.modelStamp));
+    if (modelStampChip) modelStampChip.setAttribute('aria-pressed', String(state.modelStamp));
+    if (timeStampChip) timeStampChip.setAttribute('aria-pressed', String(state.timeStamp));
+
+    syncAdjUI();
 
     applyLive();
     updateStageRatio();
@@ -2451,6 +2766,8 @@
   function stopCamera() {
     camReady = false;
     camStarting = false;
+    camGen += 1;
+    clearVideoNudge();
     shootBarInner.classList.remove('ready', 'busy');
     try {
       if (stream) stream.getTracks().forEach(t => t.stop());
@@ -2476,6 +2793,7 @@
     }
 
     stopCamera();
+    const gen = camGen;
     camStarting = true;
     liveStatus.textContent = 'STARTING…';
     $('recDot').style.background = 'var(--amber)';
@@ -2513,8 +2831,11 @@
       shootBarInner.classList.add('ready');
       liveStatus.textContent = `${PRESETS[state.preset].meta}`;
       $('recDot').style.background = 'var(--amber)';
+      fitViewerSize();
       updateStageRatio();
       applyLive();
+      kickVideoLayer('camera-start');
+      armFrameKicks(gen);
     } catch (err) {
       camStarting = false;
       const name = err && err.name ? err.name : '';
@@ -2548,9 +2869,31 @@
     }
   }
 
-  camVideo.addEventListener('loadedmetadata', updateStageRatio);
-  camVideo.addEventListener('resize', updateStageRatio);
-  window.addEventListener('orientationchange', () => setTimeout(updateStageRatio, 250));
+  camVideo.addEventListener('loadedmetadata', () => { updateStageRatio(); kickVideoLayer('loadedmetadata'); });
+  camVideo.addEventListener('loadeddata', () => kickVideoLayer('loadeddata'));
+  camVideo.addEventListener('playing', () => kickVideoLayer('playing'));
+  camVideo.addEventListener('resize', () => { updateStageRatio(); kickVideoLayer('video-resize'); });
+
+  // Viewport shifts (Safari toolbar collapse, in-app browser chrome settling, rotation, zoom)
+  // resize the stage; re-fit and let the camera layer re-sync to the new box.
+  let viewportRaf = 0;
+  function onViewportChange() {
+    if (viewportRaf) cancelAnimationFrame(viewportRaf);
+    viewportRaf = requestAnimationFrame(() => {
+      viewportRaf = 0;
+      fitViewerSize();
+      updateStageRatio();
+    });
+  }
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', () => setTimeout(onViewportChange, 250));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', onViewportChange);
+  }
+  if (typeof ResizeObserver === 'function') {
+    const stageRO = new ResizeObserver(() => syncStageSize('stage-resize'));
+    stageRO.observe(camStage);
+  }
 
   /* =========================================================
      Capture
@@ -2776,6 +3119,7 @@
     editBar.hidden = isShoot;
     hintEdit.hidden = isShoot;
 
+    fitViewerSize();
     if (isShoot) {
       updateStageRatio();
       if (!modalOpen) startCamera();
@@ -2827,83 +3171,70 @@
     if (next) next.addEventListener('click', () => stepPreset(1));
   });
 
-  FILM_KEYS.forEach(k => {
-    const el = $(k);
-    el.addEventListener('input', () => {
-      state[k] = Number(el.value);
-      $(k + 'Val').textContent = el.value;
-      $(k + 'Val').classList.toggle('nonzero', Number(state[k]) !== Number(PRESETS[state.preset][k]));
-      refreshAfterChange();
-    });
-    el.addEventListener('change', () => {
-      lsSet('oldcam_' + k, state[k]);
-    });
+  /* =========================================================
+     Detail adjust wiring: the single slider drives the selected chip
+     ========================================================= */
+  adjSlider.addEventListener('input', () => {
+    const key = groupKey[activeGroup];
+    state[key] = Number(adjSlider.value);
+    syncAdjUI();
+    refreshAfterChange();
   });
-
-  ALL_ADJ_KEYS.forEach(k => {
-    const el = $(k);
-    if (!el) return;
-    el.addEventListener('input', () => {
-      state[k] = Number(el.value);
-      const valEl = $(k + 'Val');
-      valEl.textContent = signed(state[k]);
-      valEl.classList.toggle('nonzero', state[k] !== 0);
-      refreshAfterChange();
-    });
-    el.addEventListener('change', () => {
-      lsSet(ADJ_LS[k], state[k]);
-    });
+  adjSlider.addEventListener('change', () => {
+    const key = groupKey[activeGroup];
+    if (FILM_KEYS.includes(key)) lsSet('oldcam_' + key, state[key]);
+    else lsSet(ADJ_LS[key], state[key]);
   });
-
-  function resetAdjKeys(keys) {
-    keys.forEach(k => { state[k] = 0; lsSet(ADJ_LS[k], 0); });
-    syncUI();
-  }
-
-  $('resetAdjust').addEventListener('click', () => {
-    resetAdjKeys(ADJUST_KEYS);
-    showToast('Adjust 보정을 모두 초기화했어요');
+  adjChipBar.addEventListener('click', (e) => {
+    const btn = e.target.closest('.adj-chip');
+    if (!btn) return;
+    changeAdjKey(btn.dataset.key);
   });
-
-  $('resetWb').addEventListener('click', () => {
-    resetAdjKeys(WB_KEYS);
-    showToast('화이트 밸런스를 초기화했어요');
-  });
-
-  $('resetFilm').addEventListener('click', () => {
-    const p = PRESETS[state.preset];
-    state.grain = p.grain;
-    state.leak = p.leak;
-    state.vignette = p.vignette;
-    state.fade = p.fade;
-    FILM_KEYS.forEach(k => lsSet('oldcam_' + k, state[k]));
-    syncUI();
-    showToast('기종 기본 필름 효과로 되돌렸어요');
-  });
-
-  modelStampToggle.addEventListener('click', () => {
-    state.modelStamp = !state.modelStamp;
-    lsSet('oldcam_model_stamp', state.modelStamp ? '1' : '0');
-    modelStampToggle.setAttribute('aria-checked', String(state.modelStamp));
-    applyLive();
-    if (activeTab === 'edit') scheduleRender();
-    showToast(state.modelStamp ? `기종 스탬프 ON · ${PRESETS[state.preset].stamp}` : '기종 스탬프 OFF');
-  });
+  $('adjResetOne').addEventListener('click', resetCurrentItem);
+  $('adjResetAll').addEventListener('click', resetCurrentGroup);
 
   function setSubtab(name) {
     if (!['adjust', 'wb', 'film'].includes(name)) name = 'adjust';
-    const map = { adjust: ['subAdjust', 'paneAdjust'], wb: ['subWb', 'paneWb'], film: ['subFilm', 'paneFilm'] };
+    activeGroup = name;
+    const map = { adjust: 'subAdjust', wb: 'subWb', film: 'subFilm' };
     Object.keys(map).forEach(k => {
-      const tabId = map[k][0], paneId = map[k][1];
+      const btn = $(map[k]);
+      if (!btn) return;
       const on = k === name;
-      $(tabId).classList.toggle('active', on);
-      $(tabId).setAttribute('aria-selected', String(on));
-      $(paneId).hidden = !on;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', String(on));
     });
+    buildAdjChips();
+    syncAdjUI();
   }
   document.querySelectorAll('.subtab').forEach(btn => {
     btn.addEventListener('click', () => setSubtab(btn.dataset.sub));
   });
+
+  // Stamp chips (always visible right under the viewfinder)
+  modelStampChip.addEventListener('click', () => {
+    state.modelStamp = !state.modelStamp;
+    lsSet('oldcam_model_stamp', state.modelStamp ? '1' : '0');
+    modelStampChip.setAttribute('aria-pressed', String(state.modelStamp));
+    applyLive();
+    if (activeTab === 'edit') scheduleRender();
+    showToast(state.modelStamp ? `기종 스탬프 ON · ${PRESETS[state.preset].stamp} (우측 하단)` : '기종 스탬프 OFF');
+  });
+  timeStampChip.addEventListener('click', () => {
+    state.timeStamp = !state.timeStamp;
+    lsSet('oldcam_time_stamp', state.timeStamp ? '1' : '0');
+    timeStampChip.setAttribute('aria-pressed', String(state.timeStamp));
+    applyLive();
+    if (activeTab === 'edit') scheduleRender();
+    showToast(state.timeStamp ? `날짜·시간 스탬프 ON · ${formatTimeStamp(new Date())} (좌측 하단)` : '날짜·시간 스탬프 OFF');
+  });
+
+  // Keep the live date·time stamp ticking (updates the text only when the minute changes)
+  setInterval(() => {
+    if (!state.timeStamp || activeTab !== 'shoot' || lxTimeStamp.hidden) return;
+    const t = formatTimeStamp(new Date());
+    if (lxTimeStamp.textContent !== t) lxTimeStamp.textContent = t;
+  }, 1000);
 
   $('randomBtn').addEventListener('click', () => {
     const keys = Object.keys(PRESETS);
@@ -2927,6 +3258,7 @@
     state.ratio = btn.dataset.ratio;
     lsSet('oldcam_ratio', state.ratio);
     syncUI();
+    kickVideoLayer('ratio');
     showToast(state.ratio === 'orig' ? '프레임 비율: 원본' : `프레임 비율: ${state.ratio}`);
   });
 
@@ -3027,14 +3359,18 @@
   buildEraSelects();
   syncUI({ centerPreset: true, smooth: false });
   setSubtab('adjust');
+  fitViewerSize();
   scheduleRender();
   setTab('shoot');
+  requestAnimationFrame(() => { fitViewerSize(); updateStageRatio(); });
+  setTimeout(() => { fitViewerSize(); updateStageRatio(); }, 120);
 
   // Service worker (offline shell cache)
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
+    window.addEventListener('load', () => { fitViewerSize(); updateStageRatio(); });
   }
 
   // Small debug hook for verification
@@ -3047,7 +3383,19 @@
     presets: PRESETS,
     buildPresetStrip,
     selectPreset,
-    stepPreset
+    stepPreset,
+    setSubtab,
+    changeAdjKey,
+    setKeyValue,
+    resetCurrentItem,
+    resetCurrentGroup,
+    fitViewerSize,
+    updateStageRatio,
+    kickVideoLayer,
+    formatTimeStamp,
+    ADJ_GROUPS,
+    getActiveGroup: () => activeGroup,
+    getGroupKey: () => groupKey[activeGroup]
   };
 })();
 </script>
