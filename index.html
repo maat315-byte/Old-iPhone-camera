@@ -55,7 +55,7 @@
     position: sticky;
     top: 0;
     z-index: 30;
-    padding: calc(8px + var(--safe-top)) 14px 8px;
+    padding: calc(8px + var(--safe-top)) clamp(8px, 2.8vw, 14px) 8px;
     background: rgba(18, 17, 16, 0.92);
     border-bottom: 1px solid var(--line);
     backdrop-filter: blur(14px);
@@ -65,34 +65,41 @@
     max-width: 960px;
     margin: 0 auto;
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 8px;
+    gap: clamp(6px, 2vw, 10px);
   }
   .brand {
     display: flex;
     align-items: baseline;
-    gap: 5px;
+    gap: clamp(3px, 1.2vw, 5px);
     min-width: 0;
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
   .brand h1 {
     margin: 0;
-    font-size: 18px;
+    font-size: clamp(14px, 4.1vw, 18px);
     font-weight: 800;
     letter-spacing: -0.02em;
     white-space: nowrap;
   }
   .brand .live-tag {
     font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
-    font-size: 10px;
+    font-size: clamp(8.5px, 2.5vw, 10px);
     font-weight: 700;
     color: var(--amber);
     border: 1px solid rgba(255, 140, 66, 0.5);
     border-radius: 999px;
     padding: 1px 5px;
     letter-spacing: 0.06em;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .tabs {
     display: flex;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
     margin-left: auto;
     padding: 3px;
     border-radius: 999px;
@@ -101,7 +108,7 @@
   }
   .tab {
     min-height: 36px;
-    padding: 0 15px;
+    padding: 0 clamp(8px, 2.6vw, 15px);
     border: none;
     border-radius: 999px;
     background: transparent;
@@ -111,8 +118,15 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: clamp(3px, 1.1vw, 5px);
+    white-space: nowrap;
+    flex-shrink: 0;
     transition: background 0.15s ease, color 0.15s ease;
+  }
+  .tab .glyph,
+  .btn-random .glyph {
+    width: clamp(13px, 3.8vw, 17px);
+    height: clamp(13px, 3.8vw, 17px);
   }
   .tab.active {
     background: var(--amber);
@@ -120,7 +134,7 @@
   }
   .btn-random {
     min-height: 36px;
-    padding: 0 11px;
+    padding: 0 clamp(7px, 2.2vw, 11px);
     border-radius: 999px;
     border: 1px solid var(--line);
     background: var(--surface);
@@ -129,7 +143,8 @@
     font-weight: 600;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: clamp(2px, 1vw, 4px);
+    white-space: nowrap;
     cursor: pointer;
     flex-shrink: 0;
     transition: transform 0.08s ease, background 0.15s ease;
@@ -351,6 +366,22 @@
     opacity: 0.3;
   }
   .lx-vignette { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(10,8,6,0.3) 100%); }
+  .lx-stamp {
+    position: absolute;
+    inset: auto 5.5% 12% auto;
+    max-width: 84%;
+    font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
+    font-size: clamp(11px, 4.4vw, 22px);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    color: #ffb15e;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72), 0 0 8px rgba(0, 0, 0, 0.42);
+    opacity: 0.86;
+    white-space: nowrap;
+    text-align: right;
+    pointer-events: none;
+  }
 
   .lx-guide .corner {
     position: absolute;
@@ -784,6 +815,63 @@
   }
   .reset-btn:active { transform: scale(0.985); background: #2c2a27; }
 
+  .stamp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 4px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .stamp-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .stamp-text .stamp-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .stamp-text .stamp-desc {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 28px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid #3a3936;
+    background: #232220;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #8e887d;
+    transition: transform 0.16s ease, background 0.16s ease;
+  }
+  .switch[aria-checked="true"] {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+  }
+  .switch[aria-checked="true"]::after {
+    transform: translateX(20px);
+    background: var(--amber);
+  }
+
   input[type="range"] {
     -webkit-appearance: none;
     appearance: none;
@@ -1145,6 +1233,7 @@
           <div class="lx lx-leak" id="lxLeak"></div>
           <div class="lx lx-grain" id="lxGrain"></div>
           <div class="lx lx-vignette" id="lxVignette"></div>
+          <div class="lx-stamp" id="lxStamp" aria-hidden="true" hidden></div>
           <div class="lx lx-guide" aria-hidden="true">
             <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
             <i class="third v1"></i><i class="third v2"></i><i class="third h1"></i><i class="third h2"></i>
@@ -1348,6 +1437,13 @@
           <input id="fade" type="range" min="0" max="100" step="1" value="32" />
         </div>
         <button type="button" class="reset-btn" id="resetFilm">Reset film (기종 기본값)</button>
+        <div class="stamp-row">
+          <span class="stamp-text">
+            <span class="stamp-title" id="stampLabel">기종 스탬프</span>
+            <span class="stamp-desc">사진 우측 하단에 기종 이름을 새겨요 (날짜 없음)</span>
+          </span>
+          <button type="button" class="switch" id="modelStampToggle" role="switch" aria-checked="false" aria-labelledby="stampLabel" aria-label="기종 스탬프"></button>
+        </div>
       </div>
     </section>
 
@@ -1422,6 +1518,7 @@
   const PRESETS = {
     ip2g: {
       short: '2G', sub: '2007', full: 'iPhone 2G (2007)', label: 'iPhone 2G · 2MP',
+      stamp: 'iPhone 2G',
       specShort: '2MP f/2.8', specBadge: '2MP · f/2.8 · 2007',
       meta: 'ISO 800 · f/2.8', desc: '초창기 저해상도·따뜻한 헤이즈',
       grain: 70, leak: 40, vignette: 56, fade: 58,
@@ -1434,6 +1531,7 @@
     },
     ip3g: {
       short: '3G', sub: '2008', full: 'iPhone 3G (2008)', label: 'iPhone 3G · 2MP',
+      stamp: 'iPhone 3G',
       specShort: '2MP f/2.8', specBadge: '2MP · f/2.8 · 2008',
       meta: 'ISO 640 · f/2.8', desc: '차분하고 물빠진 빈티지 톤',
       grain: 62, leak: 26, vignette: 50, fade: 52,
@@ -1446,6 +1544,7 @@
     },
     ip3gs: {
       short: '3GS', sub: '2009', full: 'iPhone 3GS (2009)', label: 'iPhone 3GS · 3MP',
+      stamp: 'iPhone 3GS',
       specShort: '3MP f/2.8', specBadge: '3MP · f/2.8 · 2009',
       meta: 'ISO 640 · f/2.8', desc: '따뜻한 골드 섀도우·진한 필름',
       grain: 58, leak: 34, vignette: 48, fade: 46,
@@ -1458,6 +1557,7 @@
     },
     ip4: {
       short: '4', sub: '2010', full: 'iPhone 4 (2010)', label: 'iPhone 4 · 5MP',
+      stamp: 'iPhone 4',
       specShort: '5MP f/2.8', specBadge: '5MP · f/2.8 · 2010',
       meta: 'ISO 400 · f/2.8', desc: '노란/연두빛 빈티지·거친 그레인',
       grain: 42, leak: 24, vignette: 38, fade: 32,
@@ -1470,6 +1570,7 @@
     },
     ip4s: {
       short: '4s', sub: '2011', full: 'iPhone 4s (2011)', label: 'iPhone 4s · 8MP',
+      stamp: 'iPhone 4s',
       specShort: '8MP f/2.4', specBadge: '8MP · f/2.4 · 2011',
       meta: 'ISO 320 · f/2.4', desc: '선명해진 클래식 앰버 필름',
       grain: 34, leak: 22, vignette: 34, fade: 30,
@@ -1482,6 +1583,7 @@
     },
     ip5: {
       short: '5', sub: '2012', full: 'iPhone 5 (2012)', label: 'iPhone 5 · 8MP',
+      stamp: 'iPhone 5',
       specShort: '8MP f/2.4', specBadge: '8MP · f/2.4 · 2012',
       meta: 'ISO 250 · f/2.4', desc: '균형 잡힌 골든 파스텔·가벼운 그레인',
       grain: 28, leak: 18, vignette: 26, fade: 34,
@@ -1494,6 +1596,7 @@
     },
     ip5c: {
       short: '5c', sub: '2013', full: 'iPhone 5c (2013)', label: 'iPhone 5c · 8MP',
+      stamp: 'iPhone 5c',
       specShort: '8MP f/2.4', specBadge: '8MP · f/2.4 · 2013',
       meta: 'ISO 200 · f/2.4', desc: '톡톡 튀는 밝은 파스텔·민트빛 리프트',
       grain: 22, leak: 16, vignette: 18, fade: 40,
@@ -1506,6 +1609,7 @@
     },
     ip5s: {
       short: '5s', sub: '2013', full: 'iPhone 5s (2013)', label: 'iPhone 5s · 8MP',
+      stamp: 'iPhone 5s',
       specShort: '8MP f/2.2', specBadge: '8MP · f/2.2 · 2013',
       meta: 'ISO 200 · f/2.2', desc: '맑은 청록빛·초기 인스타 감성',
       grain: 26, leak: 14, vignette: 24, fade: 36,
@@ -1518,6 +1622,7 @@
     },
     ip6: {
       short: '6/6+', sub: '2014', full: 'iPhone 6 / 6 Plus (2014)', label: 'iPhone 6 / 6+ · 8MP',
+      stamp: 'iPhone 6 / 6+',
       specShort: '8MP f/2.2', specBadge: '8MP · f/2.2 · 2014',
       meta: 'ISO 125 · f/2.2', desc: '깨끗하고 부드러운 일상 따뜻한 톤',
       grain: 16, leak: 8, vignette: 16, fade: 22,
@@ -1530,6 +1635,7 @@
     },
     ip6s: {
       short: '6s/6s+', sub: '2015', full: 'iPhone 6s / 6s Plus (2015)', label: 'iPhone 6s / 6s+ · 12MP',
+      stamp: 'iPhone 6s / 6s+',
       specShort: '12MP f/2.2', specBadge: '12MP · f/2.2 · 2015',
       meta: 'ISO 100 · f/2.2', desc: '뉴트럴하고 또렷한 미드톤',
       grain: 12, leak: 6, vignette: 12, fade: 16,
@@ -1542,6 +1648,7 @@
     },
     ipse1: {
       short: 'SE', sub: '2016', full: 'iPhone SE (1세대, 2016)', label: 'iPhone SE (1세대) · 12MP',
+      stamp: 'iPhone SE',
       specShort: '12MP f/2.2', specBadge: '12MP · f/2.2 · 2016',
       meta: 'ISO 100 · f/2.2', desc: '6s 계열 담백하고 클래식한 선예도',
       grain: 14, leak: 8, vignette: 14, fade: 18,
@@ -1554,6 +1661,7 @@
     },
     ip7: {
       short: '7/7+', sub: '2016', full: 'iPhone 7 / 7 Plus (2016)', label: 'iPhone 7 / 7+ · 12MP',
+      stamp: 'iPhone 7 / 7+',
       specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2016',
       meta: 'ISO 80 · f/1.8', desc: 'P3 광색역 펀치감·풍부한 색감',
       grain: 12, leak: 10, vignette: 16, fade: 12,
@@ -1566,6 +1674,7 @@
     },
     ip8: {
       short: '8/8+', sub: '2017', full: 'iPhone 8 / 8 Plus (2017)', label: 'iPhone 8 / 8+ · 12MP',
+      stamp: 'iPhone 8 / 8+',
       specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2017',
       meta: 'ISO 80 · f/1.8', desc: '부드러운 골든 하이라이트 롤오프',
       grain: 10, leak: 14, vignette: 14, fade: 18,
@@ -1578,6 +1687,7 @@
     },
     ipx: {
       short: 'X', sub: '2017', full: 'iPhone X (2017)', label: 'iPhone X · 12MP',
+      stamp: 'iPhone X',
       specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2017',
       meta: 'ISO 80 · f/1.8', desc: '깊은 블랙·세련된 쿨 뉴트럴 필름',
       grain: 14, leak: 4, vignette: 30, fade: 16,
@@ -1590,6 +1700,7 @@
     },
     ipxr: {
       short: 'XR/XS', sub: '2018', full: 'iPhone XR / XS (2018)', label: 'iPhone XR / XS · 12MP',
+      stamp: 'iPhone XR / XS',
       specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2018',
       meta: 'ISO 64 · f/1.8', desc: '스마트 HDR 리프트·은은한 황금빛',
       grain: 10, leak: 12, vignette: 16, fade: 22,
@@ -1602,6 +1713,7 @@
     },
     ip11: {
       short: '11/Pro', sub: '2019', full: 'iPhone 11 / 11 Pro (2019)', label: 'iPhone 11 / 11 Pro · 12MP',
+      stamp: 'iPhone 11 / 11 Pro',
       specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2019',
       meta: 'ISO 64 · f/1.8', desc: '딥 퓨전 마이크로 대비·시네마틱 웜톤',
       grain: 8, leak: 10, vignette: 20, fade: 14,
@@ -1614,6 +1726,7 @@
     },
     bw: {
       short: '흑백', sub: 'MONO', full: 'B&W MONO · Tri-X', label: 'B&W MONO · Tri-X',
+      stamp: 'MONO Tri-X',
       specShort: 'MONO Tri-X', specBadge: 'MONO · Tri-X',
       meta: 'ISO 800 · MONO', desc: '묵직한 흑백 대비·은염 그레인',
       grain: 52, leak: 0, vignette: 42, fade: 18,
@@ -1676,6 +1789,7 @@
     adjWarm: adjVal('adjWarm'),
     adjTint: adjVal('adjTint'),
     ratio: lsGet('oldcam_ratio', 'orig'),
+    modelStamp: lsGet('oldcam_model_stamp', '0') === '1',
     showOrig: false,
     leakSeed: 1,
     hasUserPhoto: false
@@ -1699,6 +1813,8 @@
   const camFallback = $('camFallback');
   const fbTitle = $('fbTitle'), fbMsg = $('fbMsg');
   const lxTint = $('lxTint'), lxLeak = $('lxLeak'), lxGrain = $('lxGrain'), lxVignette = $('lxVignette');
+  const lxStamp = $('lxStamp');
+  const modelStampToggle = $('modelStampToggle');
   const lxFlash = $('lxFlash');
   const liveStatus = $('liveStatus');
   const eraBadge = $('eraBadge'), editEra = $('editEra');
@@ -2053,7 +2169,38 @@
       c.fillRect(0, 0, outW, outH);
     }
 
+    if (state.modelStamp) drawModelStamp(c, outW, outH);
+
     return { outW, outH };
+  }
+
+  // Vintage film / quartz-date-back style model imprint, bottom-right.
+  // Only the model name — never a date. Skipped in the original (원본 보기) view.
+  function drawModelStamp(c, outW, outH) {
+    const p = PRESETS[state.preset];
+    const text = p.stamp || p.label;
+    const base = Math.min(outW, outH);
+    const pad = Math.max(10, Math.round(base * 0.05));
+    let fs = Math.max(10, Math.round(Math.min(outH * 0.052, outW * 0.058)));
+    const family = 'ui-monospace, "SF Mono", Menlo, "Courier New", monospace';
+    c.save();
+    c.textAlign = 'right';
+    c.textBaseline = 'alphabetic';
+    c.font = `600 ${fs}px ${family}`;
+    try { c.letterSpacing = `${(fs * 0.08).toFixed(1)}px`; } catch {}
+    const maxW = outW * 0.62;
+    const tw = c.measureText(text).width;
+    if (tw > maxW) {
+      fs = Math.max(9, Math.floor(fs * maxW / tw));
+      c.font = `600 ${fs}px ${family}`;
+      try { c.letterSpacing = `${(fs * 0.08).toFixed(1)}px`; } catch {}
+    }
+    c.fillStyle = 'rgba(255, 176, 94, 0.88)';
+    c.shadowColor = 'rgba(0, 0, 0, 0.62)';
+    c.shadowBlur = Math.max(2, fs * 0.22);
+    c.shadowOffsetY = Math.max(1, fs * 0.06);
+    c.fillText(text, outW - pad, outH - pad);
+    c.restore();
   }
 
   function scheduleRender() {
@@ -2159,6 +2306,11 @@
     const va = (state.vignette / 100) * 0.72;
     lxVignette.style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(10,8,6,${va.toFixed(3)}) 100%)`;
 
+    // Model stamp (bottom-right of the live viewfinder); hidden while the camera is offline
+    const stampOn = state.modelStamp && !camFailed && !state.showOrig;
+    lxStamp.hidden = !stampOn;
+    if (stampOn) lxStamp.textContent = p.stamp;
+
   }
 
   function updateStageRatio() {
@@ -2254,6 +2406,8 @@
       btn.classList.toggle('active', btn.dataset.ratio === state.ratio);
     });
 
+    if (modelStampToggle) modelStampToggle.setAttribute('aria-checked', String(state.modelStamp));
+
     applyLive();
     updateStageRatio();
     if (activeTab === 'edit') scheduleRender();
@@ -2290,6 +2444,7 @@
       fbMsg.textContent = '다른 앱이 카메라를 쓰고 있거나 잠시 문제가 생겼어요. 다시 시도해 보거나 편집 탭에서 사진을 보정해 주세요.';
     }
     if (err && err.name) fbMsg.title = `${err.name}: ${err.message || ''}`;
+    applyLive();
   }
 
   function stopCamera() {
@@ -2723,6 +2878,15 @@
     FILM_KEYS.forEach(k => lsSet('oldcam_' + k, state[k]));
     syncUI();
     showToast('기종 기본 필름 효과로 되돌렸어요');
+  });
+
+  modelStampToggle.addEventListener('click', () => {
+    state.modelStamp = !state.modelStamp;
+    lsSet('oldcam_model_stamp', state.modelStamp ? '1' : '0');
+    modelStampToggle.setAttribute('aria-checked', String(state.modelStamp));
+    applyLive();
+    if (activeTab === 'edit') scheduleRender();
+    showToast(state.modelStamp ? `기종 스탬프 ON · ${PRESETS[state.preset].stamp}` : '기종 스탬프 OFF');
   });
 
   function setSubtab(name) {
