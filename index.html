@@ -1,0 +1,2744 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>올드폰 카메라 Live</title>
+<meta name="description" content="옛날 아이폰 감성의 실시간 뷰파인더 촬영과 기존 사진 편집이 되는 카메라 웹앱" />
+<meta name="theme-color" content="#121110" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="올드폰" />
+<meta name="format-detection" content="telephone=no" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+<style>
+  :root {
+    --bg: #121110;
+    --surface: #1b1a18;
+    --surface-2: #24221f;
+    --line: #312f2b;
+    --ink: #f3efe8;
+    --muted: #9e978b;
+    --amber: #ff8c42;
+    --amber-dim: rgba(255, 140, 66, 0.16);
+    --red: #e0533c;
+    --radius: 16px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+
+  [hidden] { display: none !important; }
+
+  button { font-family: inherit; }
+
+  /* Top bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    padding: calc(8px + var(--safe-top)) 14px 8px;
+    background: rgba(18, 17, 16, 0.92);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .topbar-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .brand .live-tag {
+    font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--amber);
+    border: 1px solid rgba(255, 140, 66, 0.5);
+    border-radius: 999px;
+    padding: 1px 5px;
+    letter-spacing: 0.06em;
+  }
+  .tabs {
+    display: flex;
+    margin-left: auto;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .tab {
+    min-height: 36px;
+    padding: 0 15px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .tab.active {
+    background: var(--amber);
+    color: #16110c;
+  }
+  .btn-random {
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .btn-random:active {
+    transform: scale(0.96);
+    background: var(--surface-2);
+  }
+
+  .app {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 12px 14px calc(112px + var(--safe-bottom));
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  @media (min-width: 780px) {
+    .app {
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      align-items: start;
+      gap: 20px;
+    }
+  }
+
+  .left-col, .right-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .era-badge {
+    font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--amber);
+    background: var(--amber-dim);
+    border: 1px solid rgba(255, 140, 66, 0.35);
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  /* Viewer shell */
+  .viewer-shell {
+    position: relative;
+    background: #090808;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  .viewer-top-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(20, 19, 17, 0.92);
+    border-bottom: 1px solid #24221e;
+    font-family: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .viewer-top-meta > span {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .rec-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+    margin-right: 6px;
+    flex-shrink: 0;
+  }
+  .rec-dot.blink { animation: blink 1.6s ease-in-out infinite; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  /* Live camera stage */
+  .stage-wrap {
+    display: flex;
+    justify-content: center;
+    background: #0b0a09;
+  }
+
+  .camera-stage {
+    --ar: 1.3333;
+    position: relative;
+    width: min(100%, calc(54svh * var(--ar)));
+    aspect-ratio: var(--ar);
+    max-width: 100%;
+    overflow: hidden;
+    background: #0b0a09;
+    isolation: isolate;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  video#camVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #0b0a09;
+    transform: translateZ(0);
+  }
+  video#camVideo.mirror { transform: scaleX(-1); }
+
+  .lx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .lx-tint { mix-blend-mode: soft-light; }
+  .lx-leak { mix-blend-mode: screen; opacity: 0; }
+  .lx-grain {
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+    opacity: 0.3;
+  }
+  .lx-vignette { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(10,8,6,0.3) 100%); }
+
+  .lx-guide .corner {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border: 0 solid rgba(255, 140, 66, 0.85);
+  }
+  .lx-guide .corner.tl { top: 10px; left: 10px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 4px; }
+  .lx-guide .corner.tr { top: 10px; right: 10px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 4px; }
+  .lx-guide .corner.bl { bottom: 10px; left: 10px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 4px; }
+  .lx-guide .corner.br { bottom: 10px; right: 10px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 4px; }
+  .lx-guide .third { position: absolute; background: rgba(255, 255, 255, 0.13); }
+  .lx-guide .third.v1 { left: 33.333%; top: 0; bottom: 0; width: 1px; }
+  .lx-guide .third.v2 { left: 66.666%; top: 0; bottom: 0; width: 1px; }
+  .lx-guide .third.h1 { top: 33.333%; left: 0; right: 0; height: 1px; }
+  .lx-guide .third.h2 { top: 66.666%; left: 0; right: 0; height: 1px; }
+
+  .lx-flash {
+    background: #fff;
+    opacity: 0;
+  }
+  .lx-flash.fire { animation: flash 0.42s ease-out; }
+  @keyframes flash {
+    0% { opacity: 0; }
+    12% { opacity: 0.95; }
+    100% { opacity: 0; }
+  }
+
+  .cam-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 20px;
+    text-align: center;
+    background: rgba(15, 14, 13, 0.94);
+    z-index: 5;
+  }
+  .cam-fallback .fb-icon {
+    width: 46px;
+    height: 46px;
+    color: var(--amber);
+  }
+  .cam-fallback h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .cam-fallback p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: 300px;
+  }
+  .fb-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 4px;
+  }
+  .fb-actions .action-btn { flex: 0 1 auto; }
+
+  /* Edit canvas */
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0b0a09;
+    min-height: 240px;
+    max-height: 56svh;
+    overflow: hidden;
+  }
+  canvas#preview {
+    display: block;
+    max-width: 100%;
+    max-height: 56svh;
+    width: auto;
+    height: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .orig-chip {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .orig-chip.show { opacity: 1; }
+
+  .processing-chip {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.72);
+    color: var(--amber);
+    font-size: 11px;
+    font-weight: 600;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .processing-chip.show { opacity: 1; }
+
+  .viewer-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    padding: 10px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+
+  .action-btn {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .action-btn:active {
+    transform: scale(0.97);
+    background: #2f2c28;
+  }
+  .action-btn.ghost {
+    padding: 0 13px;
+    color: var(--muted);
+  }
+  .action-btn.ghost.holding {
+    color: var(--amber);
+    border-color: var(--amber);
+    background: var(--amber-dim);
+  }
+  .action-btn.primary {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: #16110c;
+    font-weight: 800;
+  }
+
+  .glyph {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .hidden-input { display: none; }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px;
+    min-width: 0;
+  }
+  .panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .preset-count {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--amber);
+    background: var(--amber-dim);
+    border: 1px solid rgba(255, 140, 66, 0.35);
+    border-radius: 999px;
+    padding: 1px 6px;
+    margin-left: 5px;
+    vertical-align: 1px;
+  }
+
+  .spec-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 9px;
+    min-width: 0;
+  }
+  .spec-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid rgba(255, 140, 66, 0.4);
+    color: var(--amber);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+  .spec-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .preset-strip {
+    position: relative;
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-width: 0;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin: 0 -12px;
+    padding: 2px 12px 6px;
+  }
+  .preset-strip::-webkit-scrollbar { display: none; }
+  .preset-btn {
+    flex: 0 0 auto;
+    width: 78px;
+    min-height: 72px;
+    padding: 7px 4px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    scroll-snap-align: center;
+    transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .preset-btn:active { transform: scale(0.95); }
+  .preset-btn.active {
+    border-color: var(--amber);
+    background: var(--amber-dim);
+  }
+  .swatch {
+    width: 26px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    flex-shrink: 0;
+  }
+  .preset-name {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  .preset-spec {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 8.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .preset-year {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9px;
+    color: var(--muted);
+    line-height: 1;
+  }
+  .preset-btn.active .preset-year,
+  .preset-btn.active .preset-spec { color: var(--amber); }
+
+  .seg-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .seg-btn {
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .seg-btn.active {
+    border-color: var(--amber);
+    background: var(--amber-dim);
+    color: var(--amber);
+  }
+
+  .slider-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 8px;
+  }
+  .slider-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .slider-head label {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .slider-head .ko {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    margin-left: 3px;
+  }
+  .val-pill {
+    min-width: 56px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid #3a3936;
+    background: #232220;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 14px;
+    font-style: italic;
+    font-weight: 600;
+    color: #e9e5dd;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .val-pill.nonzero {
+    border-color: rgba(255, 140, 66, 0.7);
+    color: var(--amber);
+  }
+
+  .subtabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .subtabs::-webkit-scrollbar { display: none; }
+  .subtab {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding: 0 12px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .subtab.active {
+    color: var(--ink);
+    border-bottom-color: var(--amber);
+  }
+
+  .reset-btn {
+    width: 100%;
+    min-height: 52px;
+    margin-top: 20px;
+    border-radius: 14px;
+    border: 1px solid #363532;
+    background: #232220;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .reset-btn:active { transform: scale(0.985); background: #2c2a27; }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 34px;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: #2f2e2c;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: none;
+    margin-top: -11px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: #2f2e2c;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: none;
+  }
+
+  .reset-link {
+    background: none;
+    border: none;
+    padding: 4px 6px;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .hint-line {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    padding: 0 2px;
+  }
+
+  /* Bottom bars */
+  .bottom-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 14px calc(12px + var(--safe-bottom));
+    background: rgba(18, 17, 16, 0.94);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    z-index: 20;
+  }
+  .bottom-inner {
+    max-width: 932px;
+    margin: 0 auto;
+  }
+
+  .shoot-bar-inner {
+    max-width: 420px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .thumb-btn {
+    justify-self: start;
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2) center / cover no-repeat;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 0;
+    cursor: pointer;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .thumb-btn.has-img { border-color: rgba(255, 140, 66, 0.55); color: transparent; }
+
+  .round-btn {
+    justify-self: end;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .round-btn:active { transform: scale(0.94); background: #2f2c28; }
+
+  .shutter-btn {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.08s ease, opacity 0.2s ease;
+  }
+  .shutter-ring {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 4px solid rgba(243, 239, 232, 0.92);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .shutter-core {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: var(--ink);
+    transition: transform 0.1s ease, background 0.2s ease;
+  }
+  .shutter-btn:active .shutter-core { transform: scale(0.86); }
+  .shoot-bar-inner:not(.ready) .shutter-btn { opacity: 0.35; }
+  .shoot-bar-inner.ready .shutter-core { background: var(--amber); }
+  .shoot-bar-inner.ready .shutter-ring { border-color: rgba(255, 140, 66, 0.9); }
+  .shoot-bar-inner.busy .shutter-btn { opacity: 0.5; }
+
+  .save-btn {
+    width: 100%;
+    min-height: 50px;
+    border-radius: 14px;
+    border: none;
+    background: var(--amber);
+    color: #16110c;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+  .save-btn:active {
+    transform: scale(0.985);
+    opacity: 0.9;
+  }
+
+  /* Preview modal */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 4, 4, 0.78);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .modal-sheet {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    max-height: 94svh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px calc(14px + var(--safe-bottom));
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-bottom: none;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6);
+    animation: sheetUp 0.22s ease-out;
+  }
+  @keyframes sheetUp {
+    from { transform: translateY(24px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @media (min-width: 600px) {
+    .modal { align-items: center; padding: 14px; }
+    .modal-sheet { border-radius: 22px; border-bottom: 1px solid var(--line); }
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .modal-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--amber);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .modal-title .sub {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .modal-img-wrap {
+    background: #0b0a09;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 140px;
+  }
+  .modal-img-wrap img {
+    display: block;
+    max-width: 100%;
+    max-height: 52svh;
+    width: auto;
+    height: auto;
+  }
+  .modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .modal-actions-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .toast {
+    position: fixed;
+    top: calc(14px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%) translateY(-12px);
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: rgba(27, 26, 24, 0.96);
+    border: 1px solid var(--amber);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 70;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="toast" id="toast">저장 준비 완료</div>
+
+<!-- inline icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="g-repeat" viewBox="0 0 24 24"><polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="g-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+  <symbol id="g-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="g-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="g-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+  <symbol id="g-flip" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+  <symbol id="g-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="g-share" viewBox="0 0 24 24"><path d="M12 3v13"/><polyline points="8 7 12 3 16 7"/><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/></symbol>
+  <symbol id="g-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+  <symbol id="g-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>올드폰 카메라</h1>
+      <span class="live-tag">LIVE</span>
+    </div>
+    <div class="tabs" role="tablist" aria-label="모드 선택">
+      <button type="button" class="tab active" id="tabShoot" role="tab" aria-selected="true" data-tab="shoot">
+        <svg class="glyph" aria-hidden="true"><use href="#g-video"></use></svg>촬영
+      </button>
+      <button type="button" class="tab" id="tabEdit" role="tab" aria-selected="false" data-tab="edit">
+        <svg class="glyph" aria-hidden="true"><use href="#g-sliders"></use></svg>편집
+      </button>
+    </div>
+    <button type="button" class="btn-random" id="randomBtn">
+      <svg class="glyph" aria-hidden="true"><use href="#g-repeat"></use></svg>랜덤
+    </button>
+  </div>
+</header>
+
+<main class="app">
+  <div class="left-col">
+    <!-- 촬영 모드 -->
+    <section class="viewer-shell" id="shootView">
+      <div class="viewer-top-meta">
+        <span><span class="rec-dot blink" id="recDot"></span><span class="era-badge" id="eraBadge">iPhone 4 · 5MP</span></span>
+        <span id="liveStatus">STANDBY</span>
+      </div>
+      <div class="stage-wrap">
+        <div class="camera-stage" id="camStage">
+          <video id="camVideo" playsinline autoplay muted></video>
+          <div class="lx lx-tint" id="lxTint"></div>
+          <div class="lx lx-leak" id="lxLeak"></div>
+          <div class="lx lx-grain" id="lxGrain"></div>
+          <div class="lx lx-vignette" id="lxVignette"></div>
+          <div class="lx lx-guide" aria-hidden="true">
+            <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+            <i class="third v1"></i><i class="third v2"></i><i class="third h1"></i><i class="third h2"></i>
+          </div>
+          <div class="lx lx-flash" id="lxFlash"></div>
+          <div class="cam-fallback" id="camFallback" hidden>
+            <svg class="glyph fb-icon" aria-hidden="true"><use href="#g-camera"></use></svg>
+            <h2 id="fbTitle">카메라를 켤 수 없어요</h2>
+            <p id="fbMsg">카메라 권한을 허용하면 실시간 뷰파인더로 찍을 수 있어요.</p>
+            <div class="fb-actions">
+              <button type="button" class="action-btn primary" id="fbRetry">다시 시도</button>
+              <button type="button" class="action-btn" id="fbEdit">편집 탭으로 이동</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 편집 모드 -->
+    <section class="viewer-shell" id="editView" hidden>
+      <div class="viewer-top-meta">
+        <span><span class="era-badge" id="editEra">iPhone 4 · 5MP</span></span>
+        <span id="metaDim">DEMO PREVIEW</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="preview" width="800" height="600"></canvas>
+        <div class="orig-chip" id="origChip">ORIGINAL</div>
+        <div class="processing-chip" id="procChip">현상 중…</div>
+      </div>
+      <div class="viewer-actions">
+        <button type="button" class="action-btn" id="pickBtn">
+          <svg class="glyph" aria-hidden="true"><use href="#g-image"></use></svg>사진 고르기
+        </button>
+        <button type="button" class="action-btn" id="camTabBtn">
+          <svg class="glyph" aria-hidden="true"><use href="#g-camera"></use></svg>카메라로 찍기
+        </button>
+        <button type="button" class="action-btn ghost" id="origBtn" aria-label="원본 비교">
+          <svg class="glyph" aria-hidden="true"><use href="#g-eye"></use></svg>원본
+        </button>
+      </div>
+      <input class="hidden-input" id="filePick" type="file" accept="image/*" />
+    </section>
+
+    <p class="hint-line" id="hintShoot">
+      실시간 뷰파인더 위에 지금 고른 기종(2007~2019 아이폰 17종)의 필터·그레인·누광·비네트가 그대로 겹쳐 보여요. 셔터를 누르면 실제 해상도로 현상돼요.
+    </p>
+    <p class="hint-line" id="hintEdit" hidden>
+      사진을 고르면 선택한 기종 느낌으로 현상돼요. 아래 <strong>Adjust · WB · Film</strong> 탭에서 노출·대비·화이트밸런스·필름 효과를 조절하고, <strong>앨범 저장</strong>을 누르면 공유 시트에서 이미지 저장을 고를 수 있어요.
+    </p>
+  </div>
+
+  <div class="right-col">
+    <section class="panel">
+      <div class="panel-title">
+        <span>기종 프리셋<span class="preset-count" id="presetCount">17</span></span>
+        <span id="presetDesc" style="color:var(--ink);font-size:12px;text-align:right;">노란빛 빈티지·거친 그레인</span>
+      </div>
+      <div class="spec-row">
+        <span class="spec-badge" id="specBadge">5MP · f/2.8 · 2010</span>
+        <span class="spec-name" id="specName">iPhone 4</span>
+      </div>
+      <div class="preset-strip" id="presetStrip" role="listbox" aria-label="기종 프리셋 (2007~2019 아이폰)"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <span>세부 조정</span>
+        <span style="font-size:11px;color:var(--muted);">Adjust · WB · Film</span>
+      </div>
+      <div class="subtabs" role="tablist" aria-label="보정 종류">
+        <button type="button" class="subtab active" id="subAdjust" data-sub="adjust" role="tab" aria-selected="true">Adjust</button>
+        <button type="button" class="subtab" id="subWb" data-sub="wb" role="tab" aria-selected="false">WB</button>
+        <button type="button" class="subtab" id="subFilm" data-sub="film" role="tab" aria-selected="false">Film</button>
+      </div>
+      <div class="slider-list" id="paneAdjust" role="tabpanel" aria-labelledby="subAdjust">
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="exposure">Exposure<span class="ko">노출</span></label>
+            <span class="val-pill" id="exposureVal">0</span>
+          </div>
+          <input id="exposure" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="clarity">Clarity<span class="ko">선명도</span></label>
+            <span class="val-pill" id="clarityVal">0</span>
+          </div>
+          <input id="clarity" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="highlights">Highlights<span class="ko">하이라이트</span></label>
+            <span class="val-pill" id="highlightsVal">0</span>
+          </div>
+          <input id="highlights" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="shadows">Shadows<span class="ko">섀도우</span></label>
+            <span class="val-pill" id="shadowsVal">0</span>
+          </div>
+          <input id="shadows" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="adjContrast">Contrast<span class="ko">대비</span></label>
+            <span class="val-pill" id="adjContrastVal">0</span>
+          </div>
+          <input id="adjContrast" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="adjBright">Brightness<span class="ko">밝기</span></label>
+            <span class="val-pill" id="adjBrightVal">0</span>
+          </div>
+          <input id="adjBright" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="whites">Whites<span class="ko">화이트</span></label>
+            <span class="val-pill" id="whitesVal">0</span>
+          </div>
+          <input id="whites" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="blacks">Blacks<span class="ko">블랙</span></label>
+            <span class="val-pill" id="blacksVal">0</span>
+          </div>
+          <input id="blacks" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="adjSat">Saturation<span class="ko">채도</span></label>
+            <span class="val-pill" id="adjSatVal">0</span>
+          </div>
+          <input id="adjSat" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="vibrance">Vibrance<span class="ko">생동감</span></label>
+            <span class="val-pill" id="vibranceVal">0</span>
+          </div>
+          <input id="vibrance" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <button type="button" class="reset-btn" id="resetAdjust">Reset adjustments</button>
+      </div>
+      <div class="slider-list" id="paneWb" role="tabpanel" aria-labelledby="subWb" hidden>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="adjWarm">Warmth<span class="ko">차갑게 ↔ 따뜻하게</span></label>
+            <span class="val-pill" id="adjWarmVal">0</span>
+          </div>
+          <input id="adjWarm" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="adjTint">Tint<span class="ko">그린 ↔ 마젠타</span></label>
+            <span class="val-pill" id="adjTintVal">0</span>
+          </div>
+          <input id="adjTint" type="range" min="-50" max="50" step="1" value="0" />
+        </div>
+        <button type="button" class="reset-btn" id="resetWb">Reset WB</button>
+      </div>
+      <div class="slider-list" id="paneFilm" role="tabpanel" aria-labelledby="subFilm" hidden>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="grain">필름 그레인</label>
+            <span class="val-pill" id="grainVal">42</span>
+          </div>
+          <input id="grain" type="range" min="0" max="100" step="1" value="42" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="leak">빛 번짐 (누광)</label>
+            <span class="val-pill" id="leakVal">24</span>
+          </div>
+          <input id="leak" type="range" min="0" max="100" step="1" value="24" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="vignette">비네트 (가장자리 어둡게)</label>
+            <span class="val-pill" id="vignetteVal">38</span>
+          </div>
+          <input id="vignette" type="range" min="0" max="100" step="1" value="38" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head">
+            <label for="fade">따뜻함 · 페이드</label>
+            <span class="val-pill" id="fadeVal">32</span>
+          </div>
+          <input id="fade" type="range" min="0" max="100" step="1" value="32" />
+        </div>
+        <button type="button" class="reset-btn" id="resetFilm">Reset film (기종 기본값)</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title" style="margin-bottom:8px;">
+        <span>프레임 비율</span>
+      </div>
+      <div class="seg-row" id="ratioRow">
+        <button type="button" class="seg-btn active" data-ratio="orig">원본</button>
+        <button type="button" class="seg-btn" data-ratio="4:3">4:3 구아이폰</button>
+        <button type="button" class="seg-btn" data-ratio="1:1">1:1 인스타</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- 촬영 모드 하단 바 -->
+<div class="bottom-bar" id="shootBar">
+  <div class="bottom-inner shoot-bar-inner" id="shootBarInner">
+    <button type="button" class="thumb-btn" id="thumbBtn" aria-label="마지막 사진 보기">최근</button>
+    <button type="button" class="shutter-btn" id="shutterBtn" aria-label="촬영">
+      <span class="shutter-ring"><span class="shutter-core"></span></span>
+    </button>
+    <button type="button" class="round-btn" id="flipBtn" aria-label="전후면 카메라 전환">
+      <svg class="glyph" aria-hidden="true"><use href="#g-flip"></use></svg>
+    </button>
+  </div>
+</div>
+
+<!-- 편집 모드 하단 바 -->
+<div class="bottom-bar" id="editBar" hidden>
+  <div class="bottom-inner">
+    <button type="button" class="save-btn" id="saveBtn">
+      <svg class="glyph" aria-hidden="true"><use href="#g-download"></use></svg>앨범 저장 (공유 시트 열기)
+    </button>
+  </div>
+</div>
+
+<!-- 촬영 결과 미리보기 모달 -->
+<div class="modal" id="previewModal" hidden>
+  <div class="modal-backdrop" id="modalBackdrop"></div>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="촬영 결과">
+    <div class="modal-head">
+      <span class="modal-title">현상 완료 · <span class="sub" id="modalPreset">iPhone 4 · 2010</span></span>
+      <button type="button" class="icon-btn" id="modalClose" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#g-x"></use></svg>
+      </button>
+    </div>
+    <div class="modal-img-wrap">
+      <img id="modalImg" alt="현상된 사진" />
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="save-btn" id="modalSave">
+        <svg class="glyph" aria-hidden="true"><use href="#g-share"></use></svg>사진 저장 (공유 시트)
+      </button>
+      <div class="modal-actions-row">
+        <button type="button" class="action-btn" id="modalEdit">
+          <svg class="glyph" aria-hidden="true"><use href="#g-sliders"></use></svg>세부 편집으로
+        </button>
+        <button type="button" class="action-btn" id="modalRetake">
+          <svg class="glyph" aria-hidden="true"><use href="#g-camera"></use></svg>다시 찍기
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const PRESETS = {
+    ip2g: {
+      short: '2G', sub: '2007', full: 'iPhone 2G (2007)', label: 'iPhone 2G · 2MP',
+      specShort: '2MP f/2.8', specBadge: '2MP · f/2.8 · 2007',
+      meta: 'ISO 800 · f/2.8', desc: '초창기 저해상도·따뜻한 헤이즈',
+      grain: 70, leak: 40, vignette: 56, fade: 58,
+      rGain: 1.14, gGain: 1.02, bGain: 0.74,
+      contrast: 0.84, sat: 0.70, lift: 26,
+      shadowTint: [26, 18, -16], highTint: [24, 14, -20],
+      softBlur: 1.15, bw: false,
+      live: { sepia: 0.50, hue: -8, satMul: 0.74, bright: 1.12 },
+      sw: ['#4a3b28', '#b08d57', '#f0d9ad']
+    },
+    ip3g: {
+      short: '3G', sub: '2008', full: 'iPhone 3G (2008)', label: 'iPhone 3G · 2MP',
+      specShort: '2MP f/2.8', specBadge: '2MP · f/2.8 · 2008',
+      meta: 'ISO 640 · f/2.8', desc: '차분하고 물빠진 빈티지 톤',
+      grain: 62, leak: 26, vignette: 50, fade: 52,
+      rGain: 1.05, gGain: 1.02, bGain: 0.88,
+      contrast: 0.88, sat: 0.64, lift: 24,
+      shadowTint: [10, 14, -6], highTint: [12, 12, -8],
+      softBlur: 0.95, bw: false,
+      live: { sepia: 0.34, hue: -4, satMul: 0.64, bright: 1.08 },
+      sw: ['#3a3a36', '#8e8b76', '#ded7bd']
+    },
+    ip3gs: {
+      short: '3GS', sub: '2009', full: 'iPhone 3GS (2009)', label: 'iPhone 3GS · 3MP',
+      specShort: '3MP f/2.8', specBadge: '3MP · f/2.8 · 2009',
+      meta: 'ISO 640 · f/2.8', desc: '따뜻한 골드 섀도우·진한 필름',
+      grain: 58, leak: 34, vignette: 48, fade: 46,
+      rGain: 1.12, gGain: 1.03, bGain: 0.80,
+      contrast: 0.90, sat: 0.78, lift: 22,
+      shadowTint: [24, 18, -14], highTint: [20, 12, -18],
+      softBlur: 0.65, bw: false,
+      live: { sepia: 0.44, hue: -7, satMul: 0.80, bright: 1.10 },
+      sw: ['#5d4f38', '#c4a46b', '#e8d9b8']
+    },
+    ip4: {
+      short: '4', sub: '2010', full: 'iPhone 4 (2010)', label: 'iPhone 4 · 5MP',
+      specShort: '5MP f/2.8', specBadge: '5MP · f/2.8 · 2010',
+      meta: 'ISO 400 · f/2.8', desc: '노란/연두빛 빈티지·거친 그레인',
+      grain: 42, leak: 24, vignette: 38, fade: 32,
+      rGain: 1.08, gGain: 1.04, bGain: 0.84,
+      contrast: 1.06, sat: 0.86, lift: 14,
+      shadowTint: [6, 16, -8], highTint: [22, 16, -12],
+      softBlur: 0.25, bw: false,
+      live: { sepia: 0.30, hue: -5, satMul: 0.88, bright: 1.05 },
+      sw: ['#3c3a2c', '#9a945b', '#f0deb0']
+    },
+    ip4s: {
+      short: '4s', sub: '2011', full: 'iPhone 4s (2011)', label: 'iPhone 4s · 8MP',
+      specShort: '8MP f/2.4', specBadge: '8MP · f/2.4 · 2011',
+      meta: 'ISO 320 · f/2.4', desc: '선명해진 클래식 앰버 필름',
+      grain: 34, leak: 22, vignette: 34, fade: 30,
+      rGain: 1.09, gGain: 1.03, bGain: 0.86,
+      contrast: 1.10, sat: 0.90, lift: 12,
+      shadowTint: [8, 12, -6], highTint: [20, 14, -12],
+      softBlur: 0.12, bw: false,
+      live: { sepia: 0.26, hue: -5, satMul: 0.90, bright: 1.04 },
+      sw: ['#42392a', '#a89257', '#f2dfae']
+    },
+    ip5: {
+      short: '5', sub: '2012', full: 'iPhone 5 (2012)', label: 'iPhone 5 · 8MP',
+      specShort: '8MP f/2.4', specBadge: '8MP · f/2.4 · 2012',
+      meta: 'ISO 250 · f/2.4', desc: '균형 잡힌 골든 파스텔·가벼운 그레인',
+      grain: 28, leak: 18, vignette: 26, fade: 34,
+      rGain: 1.03, gGain: 1.02, bGain: 0.90,
+      contrast: 0.98, sat: 0.88, lift: 16,
+      shadowTint: [6, 8, -2], highTint: [14, 12, -8],
+      softBlur: 0.05, bw: false,
+      live: { sepia: 0.20, hue: -3, satMul: 0.88, bright: 1.05 },
+      sw: ['#4a4034', '#a89574', '#f2e4c6']
+    },
+    ip5c: {
+      short: '5c', sub: '2013', full: 'iPhone 5c (2013)', label: 'iPhone 5c · 8MP',
+      specShort: '8MP f/2.4', specBadge: '8MP · f/2.4 · 2013',
+      meta: 'ISO 200 · f/2.4', desc: '톡톡 튀는 밝은 파스텔·민트빛 리프트',
+      grain: 22, leak: 16, vignette: 18, fade: 40,
+      rGain: 0.98, gGain: 1.07, bGain: 1.02,
+      contrast: 0.92, sat: 1.02, lift: 24,
+      shadowTint: [-8, 18, 8], highTint: [10, 16, 2],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.08, hue: 14, satMul: 1.04, bright: 1.08 },
+      sw: ['#3d5a52', '#8fc0ae', '#eaf4e6']
+    },
+    ip5s: {
+      short: '5s', sub: '2013', full: 'iPhone 5s (2013)', label: 'iPhone 5s · 8MP',
+      specShort: '8MP f/2.2', specBadge: '8MP · f/2.2 · 2013',
+      meta: 'ISO 200 · f/2.2', desc: '맑은 청록빛·초기 인스타 감성',
+      grain: 26, leak: 14, vignette: 24, fade: 36,
+      rGain: 0.95, gGain: 1.04, bGain: 1.07,
+      contrast: 0.95, sat: 0.84, lift: 18,
+      shadowTint: [-10, 12, 18], highTint: [10, 8, -4],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.10, hue: 9, satMul: 0.84, bright: 1.04 },
+      sw: ['#34525b', '#79a7ad', '#e4f0ec']
+    },
+    ip6: {
+      short: '6/6+', sub: '2014', full: 'iPhone 6 / 6 Plus (2014)', label: 'iPhone 6 / 6+ · 8MP',
+      specShort: '8MP f/2.2', specBadge: '8MP · f/2.2 · 2014',
+      meta: 'ISO 125 · f/2.2', desc: '깨끗하고 부드러운 일상 따뜻한 톤',
+      grain: 16, leak: 8, vignette: 16, fade: 22,
+      rGain: 1.03, gGain: 1.01, bGain: 0.97,
+      contrast: 1.02, sat: 0.94, lift: 8,
+      shadowTint: [4, 4, -2], highTint: [10, 6, -4],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.06, hue: 0, satMul: 0.94, bright: 1.03 },
+      sw: ['#4b4744', '#9c9288', '#f1e9df']
+    },
+    ip6s: {
+      short: '6s/6s+', sub: '2015', full: 'iPhone 6s / 6s Plus (2015)', label: 'iPhone 6s / 6s+ · 12MP',
+      specShort: '12MP f/2.2', specBadge: '12MP · f/2.2 · 2015',
+      meta: 'ISO 100 · f/2.2', desc: '뉴트럴하고 또렷한 미드톤',
+      grain: 12, leak: 6, vignette: 12, fade: 16,
+      rGain: 1.02, gGain: 1.01, bGain: 0.98,
+      contrast: 1.06, sat: 0.96, lift: 6,
+      shadowTint: [2, 2, 0], highTint: [6, 5, -2],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.05, hue: 0, satMul: 0.96, bright: 1.02 },
+      sw: ['#4a4844', '#a5a099', '#f1eee8']
+    },
+    ipse1: {
+      short: 'SE', sub: '2016', full: 'iPhone SE (1세대, 2016)', label: 'iPhone SE (1세대) · 12MP',
+      specShort: '12MP f/2.2', specBadge: '12MP · f/2.2 · 2016',
+      meta: 'ISO 100 · f/2.2', desc: '6s 계열 담백하고 클래식한 선예도',
+      grain: 14, leak: 8, vignette: 14, fade: 18,
+      rGain: 1.01, gGain: 1.01, bGain: 0.99,
+      contrast: 1.10, sat: 0.90, lift: 6,
+      shadowTint: [0, 2, -2], highTint: [8, 6, -4],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.08, hue: -1, satMul: 0.92, bright: 1.02 },
+      sw: ['#47443f', '#9c978d', '#efece5']
+    },
+    ip7: {
+      short: '7/7+', sub: '2016', full: 'iPhone 7 / 7 Plus (2016)', label: 'iPhone 7 / 7+ · 12MP',
+      specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2016',
+      meta: 'ISO 80 · f/1.8', desc: 'P3 광색역 펀치감·풍부한 색감',
+      grain: 12, leak: 10, vignette: 16, fade: 12,
+      rGain: 1.05, gGain: 1.0, bGain: 0.96,
+      contrast: 1.14, sat: 1.14, lift: 4,
+      shadowTint: [4, -2, 4], highTint: [12, 6, -4],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.06, hue: -2, satMul: 1.16, bright: 1.03 },
+      sw: ['#4a3550', '#c06a7a', '#f6dfa8']
+    },
+    ip8: {
+      short: '8/8+', sub: '2017', full: 'iPhone 8 / 8 Plus (2017)', label: 'iPhone 8 / 8+ · 12MP',
+      specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2017',
+      meta: 'ISO 80 · f/1.8', desc: '부드러운 골든 하이라이트 롤오프',
+      grain: 10, leak: 14, vignette: 14, fade: 18,
+      rGain: 1.05, gGain: 1.02, bGain: 0.94,
+      contrast: 1.04, sat: 1.02, lift: 8,
+      shadowTint: [4, 4, -2], highTint: [16, 10, -8],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.10, hue: -3, satMul: 1.04, bright: 1.04 },
+      sw: ['#4d4336', '#b89a72', '#f6e7c7']
+    },
+    ipx: {
+      short: 'X', sub: '2017', full: 'iPhone X (2017)', label: 'iPhone X · 12MP',
+      specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2017',
+      meta: 'ISO 80 · f/1.8', desc: '깊은 블랙·세련된 쿨 뉴트럴 필름',
+      grain: 14, leak: 4, vignette: 30, fade: 16,
+      rGain: 0.98, gGain: 1.0, bGain: 1.05,
+      contrast: 1.18, sat: 0.92, lift: 2,
+      shadowTint: [-6, -2, 14], highTint: [4, 4, 4],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.03, hue: 8, satMul: 0.94, bright: 1.0 },
+      sw: ['#101216', '#4a5568', '#e6ebf2']
+    },
+    ipxr: {
+      short: 'XR/XS', sub: '2018', full: 'iPhone XR / XS (2018)', label: 'iPhone XR / XS · 12MP',
+      specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2018',
+      meta: 'ISO 64 · f/1.8', desc: '스마트 HDR 리프트·은은한 황금빛',
+      grain: 10, leak: 12, vignette: 16, fade: 22,
+      rGain: 1.04, gGain: 1.02, bGain: 0.95,
+      contrast: 1.0, sat: 1.04, lift: 14,
+      shadowTint: [0, 8, 6], highTint: [16, 12, -6],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.12, hue: 2, satMul: 1.06, bright: 1.06 },
+      sw: ['#4a4438', '#b9a179', '#f5e8c9']
+    },
+    ip11: {
+      short: '11/Pro', sub: '2019', full: 'iPhone 11 / 11 Pro (2019)', label: 'iPhone 11 / 11 Pro · 12MP',
+      specShort: '12MP f/1.8', specBadge: '12MP · f/1.8 · 2019',
+      meta: 'ISO 64 · f/1.8', desc: '딥 퓨전 마이크로 대비·시네마틱 웜톤',
+      grain: 8, leak: 10, vignette: 20, fade: 14,
+      rGain: 1.05, gGain: 1.01, bGain: 0.93,
+      contrast: 1.16, sat: 1.02, lift: 4,
+      shadowTint: [4, 2, -4], highTint: [14, 8, -10],
+      softBlur: 0.0, bw: false,
+      live: { sepia: 0.10, hue: -2, satMul: 1.04, bright: 1.02 },
+      sw: ['#3a2f2a', '#9a7456', '#f2d5a8']
+    },
+    bw: {
+      short: '흑백', sub: 'MONO', full: 'B&W MONO · Tri-X', label: 'B&W MONO · Tri-X',
+      specShort: 'MONO Tri-X', specBadge: 'MONO · Tri-X',
+      meta: 'ISO 800 · MONO', desc: '묵직한 흑백 대비·은염 그레인',
+      grain: 52, leak: 0, vignette: 42, fade: 18,
+      rGain: 1.0, gGain: 1.0, bGain: 1.0,
+      contrast: 1.24, sat: 0.0, lift: 10,
+      shadowTint: [0, 0, 0], highTint: [4, 3, 0],
+      softBlur: 0.15, bw: true,
+      live: { sepia: 0.0, hue: 0, satMul: 1.0, bright: 1.04 },
+      sw: ['#161616', '#757575', '#ececec']
+    }
+  };
+
+  // Old 5-preset saved ids -> new ids
+  const LEGACY_IDS = { '3gs': 'ip3gs', '4': 'ip4', '5s': 'ip5s', '6': 'ip6', 'bw': 'bw' };
+
+  function lsGet(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch { return fallback; }
+  }
+  function lsSet(key, val) {
+    try { localStorage.setItem(key, String(val)); } catch {}
+  }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  const DEFAULT_PRESET = 'ip4';
+  const ADJUST_KEYS = ['exposure', 'clarity', 'highlights', 'shadows', 'adjContrast', 'adjBright', 'whites', 'blacks', 'adjSat', 'vibrance'];
+  const WB_KEYS = ['adjWarm', 'adjTint'];
+  const ALL_ADJ_KEYS = ADJUST_KEYS.concat(WB_KEYS);
+  const FILM_KEYS = ['grain', 'leak', 'vignette', 'fade'];
+  const ADJ_LS = {
+    exposure: 'oldcam_exposure', clarity: 'oldcam_clarity', highlights: 'oldcam_highlights', shadows: 'oldcam_shadows',
+    adjContrast: 'oldcam_adj_contrast', adjBright: 'oldcam_adj_bright', whites: 'oldcam_whites', blacks: 'oldcam_blacks',
+    adjSat: 'oldcam_adj_sat', vibrance: 'oldcam_vibrance', adjWarm: 'oldcam_adj_warm', adjTint: 'oldcam_adj_tint'
+  };
+  function adjVal(key) {
+    const n = Number(lsGet(ADJ_LS[key], 0));
+    return Number.isFinite(n) ? clamp(Math.round(n), -50, 50) : 0;
+  }
+
+  const state = {
+    preset: lsGet('oldcam_preset', DEFAULT_PRESET),
+    grain: Number(lsGet('oldcam_grain', PRESETS[DEFAULT_PRESET].grain)),
+    leak: Number(lsGet('oldcam_leak', PRESETS[DEFAULT_PRESET].leak)),
+    vignette: Number(lsGet('oldcam_vignette', PRESETS[DEFAULT_PRESET].vignette)),
+    fade: Number(lsGet('oldcam_fade', PRESETS[DEFAULT_PRESET].fade)),
+    exposure: adjVal('exposure'),
+    clarity: adjVal('clarity'),
+    highlights: adjVal('highlights'),
+    shadows: adjVal('shadows'),
+    adjContrast: adjVal('adjContrast'),
+    adjBright: adjVal('adjBright'),
+    whites: adjVal('whites'),
+    blacks: adjVal('blacks'),
+    adjSat: adjVal('adjSat'),
+    vibrance: adjVal('vibrance'),
+    adjWarm: adjVal('adjWarm'),
+    adjTint: adjVal('adjTint'),
+    ratio: lsGet('oldcam_ratio', 'orig'),
+    showOrig: false,
+    leakSeed: 1,
+    hasUserPhoto: false
+  };
+  if (LEGACY_IDS[state.preset]) state.preset = LEGACY_IDS[state.preset];
+  if (!PRESETS[state.preset]) state.preset = DEFAULT_PRESET;
+  if (!['orig', '4:3', '1:1'].includes(state.ratio)) state.ratio = 'orig';
+  FILM_KEYS.forEach(k => { if (!Number.isFinite(state[k])) state[k] = PRESETS[state.preset][k]; });
+
+  // DOM refs
+  const $ = (id) => document.getElementById(id);
+  const toastEl = $('toast');
+  const tabShoot = $('tabShoot'), tabEdit = $('tabEdit');
+  const shootView = $('shootView'), editView = $('editView');
+  const shootBar = $('shootBar'), editBar = $('editBar');
+  const shootBarInner = $('shootBarInner');
+  const hintShoot = $('hintShoot'), hintEdit = $('hintEdit');
+
+  const camVideo = $('camVideo');
+  const camStage = $('camStage');
+  const camFallback = $('camFallback');
+  const fbTitle = $('fbTitle'), fbMsg = $('fbMsg');
+  const lxTint = $('lxTint'), lxLeak = $('lxLeak'), lxGrain = $('lxGrain'), lxVignette = $('lxVignette');
+  const lxFlash = $('lxFlash');
+  const liveStatus = $('liveStatus');
+  const eraBadge = $('eraBadge'), editEra = $('editEra');
+
+  const preview = $('preview');
+  const ctx = preview.getContext('2d', { willReadFrequently: true });
+  const metaDim = $('metaDim');
+  const presetDesc = $('presetDesc');
+  const origChip = $('origChip');
+  const procChip = $('procChip');
+  const saveBtn = $('saveBtn');
+  const presetStrip = $('presetStrip');
+  const specBadge = $('specBadge');
+  const specName = $('specName');
+
+  const modal = $('previewModal');
+  const modalImg = $('modalImg');
+  const modalPreset = $('modalPreset');
+
+  let sourceCanvas = document.createElement('canvas');
+  let toastTimer = null;
+  let rafPending = null;
+
+  let activeTab = 'shoot';
+  let stream = null;
+  let facingMode = lsGet('oldcam_facing', 'environment') === 'user' ? 'user' : 'environment';
+  let camReady = false;
+  let camStarting = false;
+  let camFailed = false;
+  let shotBusy = false;
+  let exporting = false;
+  let modalOpen = false;
+
+  let lastShot = null;        // { blob, file, url, rawCanvas }
+  let lastThumbUrl = null;
+  let lastExportCanvas = null;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  /* =========================================================
+     Demo scene (edit tab placeholder before a photo is loaded)
+     ========================================================= */
+  function buildDemoSource() {
+    const w = 960, h = 720;
+    sourceCanvas.width = w;
+    sourceCanvas.height = h;
+    const s = sourceCanvas.getContext('2d');
+
+    const sky = s.createLinearGradient(0, 0, 0, h * 0.65);
+    sky.addColorStop(0, '#4f7a9e');
+    sky.addColorStop(0.55, '#9ab5c2');
+    sky.addColorStop(1, '#f0d6b3');
+    s.fillStyle = sky;
+    s.fillRect(0, 0, w, h);
+
+    const sun = s.createRadialGradient(w * 0.72, h * 0.28, 12, w * 0.72, h * 0.28, 280);
+    sun.addColorStop(0, 'rgba(255, 248, 224, 0.95)');
+    sun.addColorStop(0.35, 'rgba(255, 222, 165, 0.55)');
+    sun.addColorStop(1, 'rgba(255, 222, 165, 0)');
+    s.fillStyle = sun;
+    s.fillRect(0, 0, w, h);
+
+    s.fillStyle = '#384654';
+    const blocks = [
+      [0, 340, 120, 380], [110, 290, 95, 430], [200, 370, 110, 350],
+      [320, 250, 88, 470], [415, 310, 130, 410], [560, 355, 92, 365],
+      [660, 275, 118, 445], [785, 325, 105, 395], [885, 295, 90, 425]
+    ];
+    for (const [bx, by, bw, bh] of blocks) {
+      s.fillRect(bx, by, bw, bh);
+      s.fillStyle = 'rgba(255, 214, 140, 0.45)';
+      for (let wy = by + 22; wy < h - 220; wy += 26) {
+        for (let wx = bx + 14; wx < bx + bw - 14; wx += 22) {
+          if (((wx * 13 + wy * 7) % 11) > 4) s.fillRect(wx, wy, 9, 12);
+        }
+      }
+      s.fillStyle = '#384654';
+    }
+
+    s.fillStyle = '#241c17';
+    s.fillRect(0, h - 185, w, 185);
+    s.fillStyle = '#3b2c22';
+    s.fillRect(0, h - 185, w, 18);
+
+    s.fillStyle = '#efe7da';
+    s.beginPath();
+    s.roundRect(150, h - 285, 96, 104, [6, 6, 18, 18]);
+    s.fill();
+    s.strokeStyle = '#efe7da';
+    s.lineWidth = 10;
+    s.beginPath();
+    s.arc(248, h - 235, 22, -Math.PI * 0.5, Math.PI * 0.5);
+    s.stroke();
+    s.fillStyle = '#5a3a22';
+    s.fillRect(160, h - 285, 76, 10);
+
+    s.fillStyle = '#9c5a3c';
+    s.beginPath();
+    s.moveTo(745, h - 185);
+    s.lineTo(825, h - 185);
+    s.lineTo(812, h - 260);
+    s.lineTo(758, h - 260);
+    s.closePath();
+    s.fill();
+    s.fillStyle = '#3f6d4a';
+    const leaves = [[785, h - 305, 22, 48, -0.3], [755, h - 295, 18, 42, -0.7], [816, h - 295, 18, 42, 0.7], [785, h - 328, 16, 44, 0.15]];
+    for (const [lx, ly, rx, ry, rot] of leaves) {
+      s.save();
+      s.translate(lx, ly);
+      s.rotate(rot);
+      s.beginPath();
+      s.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      s.fill();
+      s.restore();
+    }
+
+    s.fillStyle = 'rgba(20, 16, 14, 0.55)';
+    s.fillRect(w * 0.48, 0, 16, h - 185);
+  }
+
+  /* =========================================================
+     Crop + pixel development pipeline (reused from old-iphone-cam)
+     ========================================================= */
+  function computeCrop(srcW, srcH, ratio) {
+    if (ratio === 'orig') return { sx: 0, sy: 0, sw: srcW, sh: srcH };
+    const targetRatio = ratio === '1:1' ? 1 : (4 / 3);
+    const curRatio = srcW / srcH;
+    if (Math.abs(curRatio - targetRatio) < 0.01) return { sx: 0, sy: 0, sw: srcW, sh: srcH };
+    if (curRatio > targetRatio) {
+      const sw = srcH * targetRatio;
+      return { sx: (srcW - sw) / 2, sy: 0, sw, sh: srcH };
+    }
+    const sh = srcW / targetRatio;
+    return { sx: 0, sy: (srcH - sh) / 2, sw: srcW, sh };
+  }
+
+  function renderToCanvas(targetCanvas, maxEdge, isExport) {
+    const p = PRESETS[state.preset];
+    const srcW = sourceCanvas.width;
+    const srcH = sourceCanvas.height;
+    const crop = computeCrop(srcW, srcH, state.ratio);
+
+    let outW = crop.sw;
+    let outH = crop.sh;
+    const scale = Math.min(1, maxEdge / Math.max(outW, outH));
+    outW = Math.max(1, Math.round(outW * scale));
+    outH = Math.max(1, Math.round(outH * scale));
+
+    targetCanvas.width = outW;
+    targetCanvas.height = outH;
+    const c = targetCanvas.getContext('2d', { willReadFrequently: true });
+
+    if (!state.showOrig && p.softBlur > 0) {
+      c.filter = `blur(${(p.softBlur * (outW / 900)).toFixed(2)}px)`;
+    } else {
+      c.filter = 'none';
+    }
+    c.drawImage(sourceCanvas, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, outW, outH);
+    c.filter = 'none';
+
+    if (state.showOrig && !isExport) return { outW, outH };
+
+    const imgData = c.getImageData(0, 0, outW, outH);
+    const d = imgData.data;
+
+    const fadeAmt = state.fade / 100;
+    const grainAmt = state.grain / 100;
+    const contrast = p.contrast * (1 - fadeAmt * 0.14);
+    const lift = p.lift + fadeAmt * 28;
+    const sat = p.bw ? 0 : Math.max(0, p.sat - fadeAmt * 0.12);
+    const warmShift = fadeAmt * 16;
+
+    let seed = 1337 + state.leakSeed * 97;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return (seed / 4294967296) - 0.5;
+    };
+
+    const gStrength = grainAmt * (p.bw ? 52 : 44);
+    const sT0 = p.shadowTint[0], sT1 = p.shadowTint[1], sT2 = p.shadowTint[2];
+    const hT0 = p.highTint[0], hT1 = p.highTint[1], hT2 = p.highTint[2];
+    const rG = p.rGain, gG = p.gGain, bG = p.bGain;
+    const isBw = p.bw;
+
+    // ---- User adjustments: Adjust (10) + WB (2). All 0 = pure preset look ----
+    const aExposure = state.exposure / 50;
+    const aClarity = state.clarity / 50;
+    const aHighlights = state.highlights / 50;
+    const aShadows = state.shadows / 50;
+    const aContrast = state.adjContrast / 50;
+    const aBright = state.adjBright / 50;
+    const aWhites = state.whites / 50;
+    const aBlacks = state.blacks / 50;
+    const aSat = state.adjSat / 50;
+    const aVib = state.vibrance / 50;
+    const aWarm = state.adjWarm / 50;
+    const aTint = state.adjTint / 50;
+    const hasAdj = aExposure !== 0 || aClarity !== 0 || aHighlights !== 0 || aShadows !== 0 || aContrast !== 0 ||
+      aBright !== 0 || aWhites !== 0 || aBlacks !== 0 || aSat !== 0 || aVib !== 0 || aWarm !== 0 || aTint !== 0;
+    const uExpGain = Math.pow(2, aExposure * 0.8);
+    const uContrast = 1 + aContrast * 0.55;
+
+    for (let i = 0; i < d.length; i += 4) {
+      let r = d[i];
+      let g = d[i + 1];
+      let b = d[i + 2];
+
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+      r *= rG;
+      g *= gG;
+      b *= bG;
+
+      const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = gray + (r - gray) * sat;
+      g = gray + (g - gray) * sat;
+      b = gray + (b - gray) * sat;
+
+      const sw = 1 - lum;
+      r += sT0 * sw + hT0 * lum;
+      g += sT1 * sw + hT1 * lum;
+      b += sT2 * sw + hT2 * lum;
+
+      if (!isBw) {
+        r += warmShift;
+        b -= warmShift * 0.72;
+      }
+
+      r = (r - 128) * contrast + 128 + lift;
+      g = (g - 128) * contrast + 128 + lift;
+      b = (b - 128) * contrast + 128 + lift;
+
+      const roll = 255 - fadeAmt * 12;
+      r = Math.min(roll, r);
+      g = Math.min(roll, g);
+      b = Math.min(roll - fadeAmt * 4, b);
+
+      if (hasAdj) {
+        if (aExposure !== 0) { r *= uExpGain; g *= uExpGain; b *= uExpGain; }
+
+        if (aHighlights !== 0 || aWhites !== 0 || aShadows !== 0 || aBlacks !== 0 || aClarity !== 0) {
+          let uL = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          if (uL < 0) uL = 0; else if (uL > 1) uL = 1;
+
+          if (aHighlights !== 0 || aWhites !== 0) {
+            let dt = aHighlights * (uL * uL) * 70;
+            if (aWhites !== 0) {
+              const t = uL > 0.68 ? (uL - 0.68) / 0.32 : 0;
+              dt += aWhites * t * t * 64;
+            }
+            if (dt !== 0) { r += dt; g += dt; b += dt; }
+          }
+          if (aShadows !== 0 || aBlacks !== 0) {
+            let dt = aShadows * (1 - uL) * (1 - uL) * 70;
+            if (aBlacks !== 0) {
+              const t = uL < 0.30 ? (0.30 - uL) / 0.30 : 0;
+              dt += aBlacks * t * t * 56;
+            }
+            if (dt !== 0) { r += dt; g += dt; b += dt; }
+          }
+          if (aClarity !== 0) {
+            const midW = 1 - Math.abs(uL - 0.5) * 2; // strongest in midtones
+            if (midW > 0) {
+              const k = 1 + aClarity * 0.85 * midW;
+              r = (r - 128) * k + 128;
+              g = (g - 128) * k + 128;
+              b = (b - 128) * k + 128;
+            }
+          }
+        }
+        if (aContrast !== 0) {
+          r = (r - 128) * uContrast + 128;
+          g = (g - 128) * uContrast + 128;
+          b = (b - 128) * uContrast + 128;
+        }
+        if (aBright !== 0) {
+          const dt = aBright * 58;
+          r += dt; g += dt; b += dt;
+        }
+        if (aSat !== 0) {
+          const ag = 0.299 * r + 0.587 * g + 0.114 * b;
+          const s = Math.max(0, 1 + aSat);
+          r = ag + (r - ag) * s;
+          g = ag + (g - ag) * s;
+          b = ag + (b - ag) * s;
+        }
+        if (aVib !== 0) {
+          // vibrance: amplify low-saturation pixels more than already-vivid ones
+          const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          const curSat = mx > 0 ? (mx - mn) / mx : 0;
+          const s = Math.max(0, 1 + aVib * (1 - curSat) * 0.95);
+          const ag = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = ag + (r - ag) * s;
+          g = ag + (g - ag) * s;
+          b = ag + (b - ag) * s;
+        }
+        if (!isBw) {
+          if (aWarm !== 0) { r += aWarm * 28; b -= aWarm * 24; }
+          if (aTint !== 0) { g -= aTint * 24; r += aTint * 6; b += aTint * 6; }
+        }
+      }
+
+      if (gStrength > 0.5) {
+        const midWeight = 0.55 + (1 - Math.abs(lum - 0.45) * 1.4) * 0.45;
+        const n = rand() * gStrength * Math.max(0.35, midWeight);
+        r += n;
+        g += n * (isBw ? 1 : 0.96);
+        b += n * (isBw ? 1 : 0.88);
+      }
+
+      d[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+      d[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+      d[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+    c.putImageData(imgData, 0, 0);
+
+    if (state.leak > 0 && !p.bw) {
+      const a = (state.leak / 100) * 0.55;
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      const gx = state.leakSeed % 2 === 0 ? outW * 0.94 : outW * 0.06;
+      const gy = state.leakSeed % 3 === 0 ? outH * 0.14 : outH * 0.34;
+      const grad = c.createRadialGradient(gx, gy, 0, gx, gy, Math.max(outW, outH) * 0.62);
+      grad.addColorStop(0, `rgba(255, 138, 60, ${a.toFixed(3)})`);
+      grad.addColorStop(0.32, `rgba(255, 76, 52, ${(a * 0.55).toFixed(3)})`);
+      grad.addColorStop(0.7, `rgba(255, 198, 120, ${(a * 0.16).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, outW, outH);
+      c.restore();
+    }
+
+    if (state.vignette > 0) {
+      const va = (state.vignette / 100) * 0.72;
+      const vGrad = c.createRadialGradient(
+        outW / 2, outH / 2, Math.min(outW, outH) * 0.28,
+        outW / 2, outH / 2, Math.max(outW, outH) * 0.74
+      );
+      vGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      vGrad.addColorStop(1, `rgba(10, 8, 6, ${va.toFixed(3)})`);
+      c.fillStyle = vGrad;
+      c.fillRect(0, 0, outW, outH);
+    }
+
+    return { outW, outH };
+  }
+
+  function scheduleRender() {
+    if (rafPending) cancelAnimationFrame(rafPending);
+    rafPending = requestAnimationFrame(() => {
+      rafPending = null;
+      const res = renderToCanvas(preview, 960, false);
+      if (state.hasUserPhoto) {
+        metaDim.textContent = `${res.outW} × ${res.outH}`;
+      } else {
+        metaDim.textContent = 'DEMO PREVIEW';
+      }
+      origChip.classList.toggle('show', state.showOrig);
+    });
+  }
+
+  /* =========================================================
+     Live viewfinder (CSS grade + overlay layers)
+     ========================================================= */
+  function liveFilter() {
+    const p = PRESETS[state.preset];
+    const l = p.live;
+    const f = state.fade / 100;
+
+    const aExp = state.exposure / 50;
+    const aBr = state.adjBright / 50;
+    const aCo = state.adjContrast / 50;
+    const aSa = state.adjSat / 50;
+    const aVi = state.vibrance / 50;
+    const aCl = state.clarity / 50;
+    const aHi = state.highlights / 50;
+    const aSh = state.shadows / 50;
+    const aWh = state.whites / 50;
+    const aBk = state.blacks / 50;
+    const aWarm = state.adjWarm / 50;
+
+    const em = Math.pow(2, aExp * 0.7) * (1 + aBr * 0.32) * (1 + aSh * 0.06) * (1 + aHi * 0.05) * (1 + aWh * 0.03) * (1 + aBk * 0.03);
+    const cm = (1 + aCo * 0.5) * (1 + aCl * 0.18) * (1 - (aSh + aBk) * 0.08) * (1 + (aWh + aHi) * 0.05);
+    const sm = Math.max(0, 1 + aSa + aVi * 0.5);
+
+    const contrast = clamp(p.contrast * (1 - f * 0.14) * cm, 0.2, 3).toFixed(3);
+    const bright = clamp((l.bright + f * 0.06 + (p.lift / 255) * 0.12) * em, 0.3, 2.6).toFixed(3);
+    if (p.bw) return `grayscale(1) contrast(${contrast}) brightness(${bright})`;
+    const sepia = clamp(l.sepia + f * 0.22 + Math.max(0, aWarm) * 0.22, 0, 1).toFixed(3);
+    const sat = clamp(Math.max(0, l.satMul - f * 0.10) * sm, 0, 2.4).toFixed(3);
+    const hue = (l.hue + Math.min(0, aWarm) * 14).toFixed(1);
+    return `sepia(${sepia}) saturate(${sat}) hue-rotate(${hue}deg) contrast(${contrast}) brightness(${bright})`;
+  }
+
+  function applyLive() {
+    const p = PRESETS[state.preset];
+    const f = state.fade / 100;
+
+    camVideo.style.filter = liveFilter();
+
+    const uw = state.adjWarm / 50; // warm(+) / cool(-)
+    const ut = state.adjTint / 50; // magenta(+) / green(-)
+    if (p.bw) {
+      lxTint.style.opacity = '0';
+    } else {
+      let tr = 128 + p.highTint[0] * 5;
+      let tg = 128 + p.highTint[1] * 5;
+      let tb = 128 + p.highTint[2] * 5;
+      if (uw > 0) {
+        tr += (255 - tr) * uw * 0.8;
+        tg += (180 - tg) * uw * 0.65;
+        tb += (95 - tb) * uw * 0.65;
+      } else if (uw < 0) {
+        const k = -uw;
+        tr += (95 - tr) * k * 0.7;
+        tg += (150 - tg) * k * 0.6;
+        tb += (240 - tb) * k * 0.7;
+      }
+      if (ut > 0) {
+        tr += (255 - tr) * ut * 0.6;
+        tg += (110 - tg) * ut * 0.6;
+        tb += (215 - tb) * ut * 0.6;
+      } else if (ut < 0) {
+        const k = -ut;
+        tr += (110 - tr) * k * 0.6;
+        tg += (235 - tg) * k * 0.6;
+        tb += (140 - tb) * k * 0.6;
+      }
+      const r = clamp(tr, 0, 255) | 0;
+      const g = clamp(tg, 0, 255) | 0;
+      const b = clamp(tb, 0, 255) | 0;
+      lxTint.style.background = `linear-gradient(160deg, rgba(${r},${g},${b},0.95), rgba(${r},${g},${b},0.5))`;
+      lxTint.style.opacity = clamp(0.16 + f * 0.32 + Math.abs(uw) * 0.22 + Math.abs(ut) * 0.22, 0, 0.85).toFixed(2);
+    }
+
+    lxGrain.style.opacity = clamp((state.grain / 100) * 0.62, 0, 0.75).toFixed(2);
+
+    if (state.leak > 0 && !p.bw) {
+      const a = (state.leak / 100) * 0.55;
+      const x = state.leakSeed % 2 === 0 ? 94 : 6;
+      const y = state.leakSeed % 3 === 0 ? 14 : 34;
+      lxLeak.style.background = `radial-gradient(circle at ${x}% ${y}%, rgba(255,138,60,${a.toFixed(3)}) 0%, rgba(255,76,52,${(a * 0.55).toFixed(3)}) 30%, rgba(255,198,120,${(a * 0.16).toFixed(3)}) 66%, rgba(0,0,0,0) 100%)`;
+      lxLeak.style.opacity = '1';
+    } else {
+      lxLeak.style.opacity = '0';
+    }
+
+    const va = (state.vignette / 100) * 0.72;
+    lxVignette.style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(10,8,6,${va.toFixed(3)}) 100%)`;
+
+  }
+
+  function updateStageRatio() {
+    let ar = 4 / 3;
+    if (state.ratio === '1:1') ar = 1;
+    else if (state.ratio === '4:3') ar = 4 / 3;
+    else if (camVideo.videoWidth > 0 && camVideo.videoHeight > 0) ar = camVideo.videoWidth / camVideo.videoHeight;
+    camStage.style.setProperty('--ar', ar.toFixed(4));
+    camStage.dataset.ar = ar.toFixed(4);
+  }
+
+  /* =========================================================
+     UI sync
+     ========================================================= */
+  function signed(v) { return v > 0 ? '+' + v : String(v); }
+
+  function buildPresetStrip() {
+    presetStrip.innerHTML = '';
+    Object.keys(PRESETS).forEach(id => {
+      const p = PRESETS[id];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'preset-btn';
+      b.dataset.preset = id;
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-label', `${p.full} — ${p.desc}`);
+      b.title = `${p.full} — ${p.desc}`;
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = `linear-gradient(135deg, ${p.sw[0]}, ${p.sw[1]} 58%, ${p.sw[2]})`;
+      const nm = document.createElement('span'); nm.className = 'preset-name'; nm.textContent = p.short;
+      const sp = document.createElement('span'); sp.className = 'preset-spec'; sp.textContent = p.specShort;
+      const yr = document.createElement('span'); yr.className = 'preset-year'; yr.textContent = p.sub;
+      b.append(sw, nm, sp, yr);
+      presetStrip.appendChild(b);
+    });
+    const cnt = $('presetCount');
+    if (cnt) cnt.textContent = String(Object.keys(PRESETS).length);
+  }
+
+  function centerActivePreset(smooth) {
+    const btn = presetStrip.querySelector('.preset-btn.active');
+    if (!btn) return;
+    const target = btn.offsetLeft - (presetStrip.clientWidth - btn.offsetWidth) / 2;
+    const max = Math.max(0, presetStrip.scrollWidth - presetStrip.clientWidth);
+    const left = clamp(target, 0, max);
+    try { presetStrip.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { presetStrip.scrollLeft = left; }
+  }
+
+  function syncUI(opts) {
+    const p = PRESETS[state.preset];
+    eraBadge.textContent = p.label;
+    editEra.textContent = p.label;
+    presetDesc.textContent = p.desc;
+    specBadge.textContent = p.specBadge;
+    specName.textContent = p.full;
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      const on = btn.dataset.preset === state.preset;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+
+    FILM_KEYS.forEach(k => {
+      $(k).value = state[k];
+      $(k + 'Val').textContent = state[k];
+      $(k + 'Val').classList.toggle('nonzero', Number(state[k]) !== Number(p[k]));
+    });
+
+    ALL_ADJ_KEYS.forEach(k => {
+      const el = $(k);
+      if (!el) return;
+      el.value = state[k];
+      const valEl = $(k + 'Val');
+      valEl.textContent = signed(state[k]);
+      valEl.classList.toggle('nonzero', state[k] !== 0);
+    });
+
+    document.querySelectorAll('#ratioRow .seg-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.ratio === state.ratio);
+    });
+
+    applyLive();
+    updateStageRatio();
+    if (activeTab === 'edit') scheduleRender();
+    if (opts && opts.centerPreset) centerActivePreset(opts.smooth !== false);
+  }
+
+  function refreshAfterChange() {
+    applyLive();
+    updateStageRatio();
+    if (activeTab === 'edit') scheduleRender();
+  }
+
+  /* =========================================================
+     Camera (live viewfinder)
+     ========================================================= */
+  function showFallback(kind, err) {
+    camFailed = true;
+    camReady = false;
+    camFallback.hidden = false;
+    shootBarInner.classList.remove('ready');
+    liveStatus.textContent = 'OFFLINE';
+    $('recDot').style.background = 'var(--red)';
+    if (kind === 'denied') {
+      fbTitle.textContent = '카메라 권한이 꺼져 있어요';
+      fbMsg.textContent = '아이폰 설정 > Safari > 카메라(또는 홈 화면 앱 설정 > 카메라)를 허용으로 바꾼 뒤 다시 시도해 주세요. 그동안에도 편집 탭에서 사진 보정은 그대로 돼요.';
+    } else if (kind === 'unsupported') {
+      fbTitle.textContent = '이 브라우저에서는 실시간 카메라를 열 수 없어요';
+      fbMsg.textContent = 'HTTPS 주소(iPhone Safari)에서 열면 실시간 뷰파인더 촬영이 돼요. 지금은 편집 탭에서 기존 사진을 보정할 수 있어요.';
+    } else if (kind === 'nocam') {
+      fbTitle.textContent = '카메라가 연결되어 있지 않아요';
+      fbMsg.textContent = '카메라를 찾지 못했어요. USB 카메라를 못 쓰는 환경이라면 편집 탭에서 사진을 불러와 보정해 주세요.';
+    } else {
+      fbTitle.textContent = '카메라를 켤 수 없어요';
+      fbMsg.textContent = '다른 앱이 카메라를 쓰고 있거나 잠시 문제가 생겼어요. 다시 시도해 보거나 편집 탭에서 사진을 보정해 주세요.';
+    }
+    if (err && err.name) fbMsg.title = `${err.name}: ${err.message || ''}`;
+  }
+
+  function stopCamera() {
+    camReady = false;
+    camStarting = false;
+    shootBarInner.classList.remove('ready', 'busy');
+    try {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+    } catch {}
+    stream = null;
+    try { camVideo.pause(); } catch {}
+    camVideo.srcObject = null;
+    liveStatus.textContent = 'STANDBY';
+    $('recDot').style.background = 'var(--muted)';
+  }
+
+  async function startCamera() {
+    if (camStarting) return;
+    if (activeTab !== 'shoot') return;
+    if (stream && camReady) return;
+
+    camFailed = false;
+    camFallback.hidden = true;
+
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      showFallback('unsupported');
+      return;
+    }
+
+    stopCamera();
+    camStarting = true;
+    liveStatus.textContent = 'STARTING…';
+    $('recDot').style.background = 'var(--amber)';
+
+    try {
+      let s = null;
+      try {
+        s = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facingMode, width: { ideal: 1920 }, height: { ideal: 1440 } },
+          audio: false
+        });
+      } catch (err1) {
+        if (err1 && (err1.name === 'NotAllowedError' || err1.name === 'PermissionDeniedError' || err1.name === 'SecurityError' || err1.name === 'NotFoundError' || err1.name === 'DevicesNotFoundError')) {
+          throw err1;
+        }
+        // Retry with a looser constraint (e.g. desktop camera without facingMode)
+        s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+
+      if (activeTab !== 'shoot') {
+        s.getTracks().forEach(t => t.stop());
+        camStarting = false;
+        return;
+      }
+
+      stream = s;
+      camVideo.srcObject = s;
+      camVideo.classList.toggle('mirror', facingMode === 'user');
+      try { await camVideo.play(); } catch {}
+
+      camReady = true;
+      camStarting = false;
+      camFailed = false;
+      camFallback.hidden = true;
+      shootBarInner.classList.add('ready');
+      liveStatus.textContent = `${PRESETS[state.preset].meta}`;
+      $('recDot').style.background = 'var(--amber)';
+      updateStageRatio();
+      applyLive();
+    } catch (err) {
+      camStarting = false;
+      const name = err && err.name ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') showFallback('denied', err);
+      else if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') showFallback('nocam', err);
+      else showFallback('error', err);
+    }
+  }
+
+  async function flipCamera() {
+    if (camStarting) return;
+    const next = facingMode === 'environment' ? 'user' : 'environment';
+    const prev = facingMode;
+    facingMode = next;
+    lsSet('oldcam_facing', next);
+    if (activeTab !== 'shoot') { applyLive(); return; }
+    stopCamera();
+    camFallback.hidden = true;
+    const before = facingMode;
+    await startCamera();
+    if (camFailed) {
+      // fall back to the previous camera if the other one fails
+      facingMode = prev;
+      lsSet('oldcam_facing', prev);
+      stopCamera();
+      camFallback.hidden = true;
+      const ok = await startCamera();
+      if (!camFailed && before !== prev) showToast('이 기기에서는 카메라를 전환할 수 없어요');
+    } else {
+      showToast(next === 'user' ? '셀카 카메라로 전환했어요' : '후면 카메라로 전환했어요');
+    }
+  }
+
+  camVideo.addEventListener('loadedmetadata', updateStageRatio);
+  camVideo.addEventListener('resize', updateStageRatio);
+  window.addEventListener('orientationchange', () => setTimeout(updateStageRatio, 250));
+
+  /* =========================================================
+     Capture
+     ========================================================= */
+  function captureRawFrame() {
+    const vw = camVideo.videoWidth;
+    const vh = camVideo.videoHeight;
+    if (!vw || !vh) return null;
+    const crop = computeCrop(vw, vh, state.ratio);
+    const maxLoad = 2048;
+    const scale = Math.min(1, maxLoad / Math.max(crop.sw, crop.sh));
+    const outW = Math.max(1, Math.round(crop.sw * scale));
+    const outH = Math.max(1, Math.round(crop.sh * scale));
+    const raw = document.createElement('canvas');
+    raw.width = outW;
+    raw.height = outH;
+    const c = raw.getContext('2d');
+    if (facingMode === 'user') {
+      c.translate(outW, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(camVideo, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, outW, outH);
+    return raw;
+  }
+
+  function flashStage() {
+    lxFlash.classList.remove('fire');
+    // force reflow so the animation restarts
+    void lxFlash.offsetWidth;
+    lxFlash.classList.add('fire');
+  }
+
+  function makeThumb(canvas) {
+    try {
+      const t = document.createElement('canvas');
+      t.width = 96; t.height = 96;
+      const tc = t.getContext('2d');
+      const s = Math.min(canvas.width, canvas.height);
+      tc.drawImage(canvas, (canvas.width - s) / 2, (canvas.height - s) / 2, s, s, 0, 0, 96, 96);
+      const url = t.toDataURL('image/jpeg', 0.78);
+      if (lastThumbUrl) { /* data URL, nothing to revoke */ }
+      lastThumbUrl = url;
+      applyThumb(url);
+      lsSet('oldcam_last_thumb', url);
+    } catch {}
+  }
+
+  function applyThumb(url) {
+    const btn = $('thumbBtn');
+    if (url) {
+      btn.style.backgroundImage = `url("${url}")`;
+      btn.classList.add('has-img');
+      btn.textContent = '';
+    }
+  }
+
+  function makeFileName(prefix) {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    return `oldcam-${prefix}-${stamp}.jpg`;
+  }
+
+  async function takePhoto() {
+    if (modalOpen) return;
+    if (shotBusy) return;
+    if (!camReady || !stream) {
+      showToast(camFailed ? '카메라가 꺼져 있어요. 다시 시도 버튼을 눌러 주세요' : '카메라가 아직 준비 중이에요');
+      return;
+    }
+    shotBusy = true;
+    shootBarInner.classList.add('busy');
+    flashStage();
+
+    // let the flash paint first
+    await new Promise(r => setTimeout(r, 110));
+
+    let raw = null;
+    try { raw = captureRawFrame(); } catch (e) { raw = null; }
+    if (!raw) {
+      shotBusy = false;
+      shootBarInner.classList.remove('busy');
+      showToast('아직 카메라 준비 중이에요');
+      return;
+    }
+
+    // The raw frame becomes the edit-tab source photo
+    sourceCanvas = raw;
+    state.hasUserPhoto = true;
+
+    const exportCanvas = document.createElement('canvas');
+    const prevShow = state.showOrig;
+    state.showOrig = false;
+    let meta = { outW: raw.width, outH: raw.height };
+    try {
+      meta = renderToCanvas(exportCanvas, 2048, true);
+    } catch (e) {
+      state.showOrig = prevShow;
+    }
+    state.showOrig = prevShow;
+    lastExportCanvas = exportCanvas;
+
+    const presetKey = state.preset;
+
+    exportCanvas.toBlob((blob) => {
+      shotBusy = false;
+      shootBarInner.classList.remove('busy');
+      if (!blob) {
+        showToast('사진 현상에 실패했어요');
+        return;
+      }
+      const filename = makeFileName(presetKey);
+      let file = null;
+      try { file = new File([blob], filename, { type: 'image/jpeg' }); } catch { file = null; }
+      if (lastShot && lastShot.url) URL.revokeObjectURL(lastShot.url);
+      lastShot = { blob, file, url: URL.createObjectURL(blob), filename, w: meta.outW, h: meta.outH };
+      makeThumb(exportCanvas);
+      openPreview();
+    }, 'image/jpeg', 0.92);
+  }
+
+  /* =========================================================
+     Preview modal
+     ========================================================= */
+  function openPreview() {
+    if (!lastShot) return;
+    modalOpen = true;
+    modalPreset.textContent = PRESETS[state.preset].label;
+    modalImg.src = lastShot.url;
+    modal.hidden = false;
+    stopCamera();
+  }
+
+  function closePreview(restartCamera) {
+    modalOpen = false;
+    modal.hidden = true;
+    if (restartCamera && activeTab === 'shoot') startCamera();
+  }
+
+  /* =========================================================
+     Save / share (Web Share API first, download fallback)
+     ========================================================= */
+  function downloadBlob(blob, filename) {
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
+  }
+
+  async function deliverBlob(blob, filename) {
+    if (!blob) { showToast('저장 파일 생성에 실패했어요'); return; }
+    let file = null;
+    try { file = new File([blob], filename, { type: 'image/jpeg' }); } catch { file = null; }
+    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: '올드폰 카메라' });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // user closed the sheet
+        // any other share error -> fall through to download
+      }
+    }
+    if (navigator.share && file && !navigator.canShare) {
+      // very old browsers: try share without canShare check
+      try {
+        await navigator.share({ files: [file], title: '올드폰 카메라' });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    downloadBlob(blob, filename);
+    showToast('사진을 저장했어요 · 공유 시트에서도 저장할 수 있어요');
+  }
+
+  $('modalSave').addEventListener('click', () => {
+    if (!lastShot) return;
+    deliverBlob(lastShot.blob, lastShot.filename);
+  });
+
+  $('modalEdit').addEventListener('click', () => {
+    closePreview(false);
+    setTab('edit');
+    showToast('아래 슬라이더로 세부 조정을 해 보세요');
+  });
+
+  $('modalRetake').addEventListener('click', () => closePreview(true));
+  $('modalClose').addEventListener('click', () => closePreview(true));
+  $('modalBackdrop').addEventListener('click', () => closePreview(true));
+
+  $('thumbBtn').addEventListener('click', () => {
+    if (!lastShot) { showToast('아직 찍은 사진이 없어요'); return; }
+    openPreview();
+  });
+
+  $('shutterBtn').addEventListener('click', takePhoto);
+  $('flipBtn').addEventListener('click', flipCamera);
+
+  $('fbRetry').addEventListener('click', () => { camFailed = false; camFallback.hidden = true; startCamera(); });
+  $('fbEdit').addEventListener('click', () => setTab('edit'));
+
+  /* =========================================================
+     Tabs
+     ========================================================= */
+  function setTab(tab) {
+    if (tab !== 'shoot' && tab !== 'edit') tab = 'shoot';
+    activeTab = tab;
+    const isShoot = tab === 'shoot';
+
+    tabShoot.classList.toggle('active', isShoot);
+    tabShoot.setAttribute('aria-selected', String(isShoot));
+    tabEdit.classList.toggle('active', !isShoot);
+    tabEdit.setAttribute('aria-selected', String(!isShoot));
+
+    shootView.hidden = !isShoot;
+    shootBar.hidden = !isShoot;
+    hintShoot.hidden = !isShoot;
+    editView.hidden = isShoot;
+    editBar.hidden = isShoot;
+    hintEdit.hidden = isShoot;
+
+    if (isShoot) {
+      updateStageRatio();
+      if (!modalOpen) startCamera();
+    } else {
+      stopCamera();
+      scheduleRender();
+    }
+  }
+
+  tabShoot.addEventListener('click', () => setTab('shoot'));
+  tabEdit.addEventListener('click', () => setTab('edit'));
+  $('camTabBtn').addEventListener('click', () => setTab('shoot'));
+
+  /* =========================================================
+     Shared controls: presets, sliders, tabs, ratio
+     ========================================================= */
+  $('presetStrip').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-btn');
+    if (!btn) return;
+    const id = btn.dataset.preset;
+    const p = PRESETS[id];
+    if (!p) return;
+    state.preset = id;
+    state.grain = p.grain;
+    state.leak = p.leak;
+    state.vignette = p.vignette;
+    state.fade = p.fade;
+    lsSet('oldcam_preset', id);
+    lsSet('oldcam_grain', p.grain);
+    lsSet('oldcam_leak', p.leak);
+    lsSet('oldcam_vignette', p.vignette);
+    lsSet('oldcam_fade', p.fade);
+    syncUI({ centerPreset: true, smooth: true });
+  });
+
+  FILM_KEYS.forEach(k => {
+    const el = $(k);
+    el.addEventListener('input', () => {
+      state[k] = Number(el.value);
+      $(k + 'Val').textContent = el.value;
+      $(k + 'Val').classList.toggle('nonzero', Number(state[k]) !== Number(PRESETS[state.preset][k]));
+      refreshAfterChange();
+    });
+    el.addEventListener('change', () => {
+      lsSet('oldcam_' + k, state[k]);
+    });
+  });
+
+  ALL_ADJ_KEYS.forEach(k => {
+    const el = $(k);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      state[k] = Number(el.value);
+      const valEl = $(k + 'Val');
+      valEl.textContent = signed(state[k]);
+      valEl.classList.toggle('nonzero', state[k] !== 0);
+      refreshAfterChange();
+    });
+    el.addEventListener('change', () => {
+      lsSet(ADJ_LS[k], state[k]);
+    });
+  });
+
+  function resetAdjKeys(keys) {
+    keys.forEach(k => { state[k] = 0; lsSet(ADJ_LS[k], 0); });
+    syncUI();
+  }
+
+  $('resetAdjust').addEventListener('click', () => {
+    resetAdjKeys(ADJUST_KEYS);
+    showToast('Adjust 보정을 모두 초기화했어요');
+  });
+
+  $('resetWb').addEventListener('click', () => {
+    resetAdjKeys(WB_KEYS);
+    showToast('화이트 밸런스를 초기화했어요');
+  });
+
+  $('resetFilm').addEventListener('click', () => {
+    const p = PRESETS[state.preset];
+    state.grain = p.grain;
+    state.leak = p.leak;
+    state.vignette = p.vignette;
+    state.fade = p.fade;
+    FILM_KEYS.forEach(k => lsSet('oldcam_' + k, state[k]));
+    syncUI();
+    showToast('기종 기본 필름 효과로 되돌렸어요');
+  });
+
+  function setSubtab(name) {
+    if (!['adjust', 'wb', 'film'].includes(name)) name = 'adjust';
+    const map = { adjust: ['subAdjust', 'paneAdjust'], wb: ['subWb', 'paneWb'], film: ['subFilm', 'paneFilm'] };
+    Object.keys(map).forEach(k => {
+      const tabId = map[k][0], paneId = map[k][1];
+      const on = k === name;
+      $(tabId).classList.toggle('active', on);
+      $(tabId).setAttribute('aria-selected', String(on));
+      $(paneId).hidden = !on;
+    });
+  }
+  document.querySelectorAll('.subtab').forEach(btn => {
+    btn.addEventListener('click', () => setSubtab(btn.dataset.sub));
+  });
+
+  $('randomBtn').addEventListener('click', () => {
+    const keys = Object.keys(PRESETS);
+    const id = keys[Math.floor(Math.random() * keys.length)];
+    const p = PRESETS[id];
+    state.preset = id;
+    state.leakSeed = Math.floor(Math.random() * 6) + 1;
+    state.grain = Math.max(0, Math.min(100, p.grain + Math.round((Math.random() - 0.5) * 28)));
+    state.leak = p.bw ? 0 : Math.max(0, Math.min(100, p.leak + Math.round((Math.random() - 0.5) * 32)));
+    state.vignette = Math.max(0, Math.min(100, p.vignette + Math.round((Math.random() - 0.5) * 24)));
+    state.fade = Math.max(0, Math.min(100, p.fade + Math.round((Math.random() - 0.5) * 24)));
+    lsSet('oldcam_preset', id);
+    FILM_KEYS.forEach(k => lsSet('oldcam_' + k, state[k]));
+    syncUI({ centerPreset: true, smooth: true });
+    showToast(`${p.label} 랜덤 조합!`);
+  });
+
+  $('ratioRow').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.ratio = btn.dataset.ratio;
+    lsSet('oldcam_ratio', state.ratio);
+    syncUI();
+    showToast(state.ratio === 'orig' ? '프레임 비율: 원본' : `프레임 비율: ${state.ratio}`);
+  });
+
+  /* =========================================================
+     Edit mode: photo pick, original compare, save
+     ========================================================= */
+  const origBtn = $('origBtn');
+  const setHoldOrig = (on) => {
+    state.showOrig = on;
+    origBtn.classList.toggle('holding', on);
+    scheduleRender();
+  };
+  origBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setHoldOrig(true); });
+  origBtn.addEventListener('pointerup', () => setHoldOrig(false));
+  origBtn.addEventListener('pointerleave', () => setHoldOrig(false));
+  origBtn.addEventListener('pointercancel', () => setHoldOrig(false));
+
+  const filePick = $('filePick');
+  $('pickBtn').addEventListener('click', () => filePick.click());
+
+  function loadFile(file) {
+    if (!file) return;
+    procChip.classList.add('show');
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxLoad = 2048;
+      const scale = Math.min(1, maxLoad / Math.max(img.naturalWidth, img.naturalHeight));
+      sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      sourceCanvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const sctx = sourceCanvas.getContext('2d');
+      sctx.drawImage(img, 0, 0, sourceCanvas.width, sourceCanvas.height);
+      URL.revokeObjectURL(url);
+      state.hasUserPhoto = true;
+      procChip.classList.remove('show');
+      scheduleRender();
+      showToast('사진을 불러왔어요!');
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      procChip.classList.remove('show');
+      showToast('사진을 열지 못했어요');
+    };
+    img.src = url;
+  }
+
+  filePick.addEventListener('change', (e) => {
+    loadFile(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  saveBtn.addEventListener('click', () => {
+    if (exporting) return;
+    exporting = true;
+    procChip.classList.add('show');
+    setTimeout(() => {
+      const exportCanvas = document.createElement('canvas');
+      const prevShow = state.showOrig;
+      state.showOrig = false;
+      try {
+        renderToCanvas(exportCanvas, 2048, true);
+      } finally {
+        state.showOrig = prevShow;
+      }
+      const filename = makeFileName(state.preset);
+      exportCanvas.toBlob((blob) => {
+        exporting = false;
+        procChip.classList.remove('show');
+        deliverBlob(blob, filename);
+      }, 'image/jpeg', 0.92);
+    }, 30);
+  });
+
+  /* =========================================================
+     Lifecycle
+     ========================================================= */
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopCamera();
+    } else if (activeTab === 'shoot' && !modalOpen && !camFailed) {
+      startCamera();
+    }
+  });
+
+  window.addEventListener('pagehide', stopCamera);
+
+  // Init
+  buildDemoSource();
+
+  const savedThumb = lsGet('oldcam_last_thumb', '');
+  if (savedThumb && savedThumb.startsWith('data:image/')) {
+    lastThumbUrl = savedThumb;
+    applyThumb(savedThumb);
+  }
+
+  buildPresetStrip();
+  syncUI({ centerPreset: true, smooth: false });
+  setSubtab('adjust');
+  scheduleRender();
+  setTab('shoot');
+
+  // Service worker (offline shell cache)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  // Small debug hook for verification
+  window.__oldcam = {
+    ready: true,
+    state,
+    getTab: () => activeTab,
+    isCamReady: () => camReady,
+    renderToCanvas,
+    presets: PRESETS,
+    buildPresetStrip
+  };
+})();
+</script>
+</body>
+</html>
